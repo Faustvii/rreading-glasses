@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -263,7 +264,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 				if !ok {
 					panic(gbr)
 				}
-				gbr.GetBookByLegacyId = gr.GetBookGetBookByLegacyIdBook{
+				gbr.GetBookByLegacyId = gr.GetBookGetBookByLegacyIdBook{BookWithWork: gr.BookWithWork{
 					BookInfo: gr.BookInfo{
 						Id:          "kca://book/amzn1.gr.book.v1.WY3sni8ilbLc2WGHV0N3SQ",
 						LegacyId:    6609765,
@@ -313,25 +314,25 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 						TitlePrimary: "Out of My Mind",
 						WebUrl:       "https://www.gr.com/book/show/6609765-out-of-my-mind",
 					},
-					Work: gr.GetBookGetBookByLegacyIdBookWork{
+					Work: gr.BookWithWorkWork{
 						Id:       "kca://work/amzn1.gr.work.v1.DaUnQI3cWL066Bo8_EL8-A",
 						LegacyId: 6803732,
-						Details: gr.GetBookGetBookByLegacyIdBookWorkDetails{
+						Details: gr.BookWithWorkWorkDetails{
 							WebUrl:          "https://www.gr.com/work/6803732-out-of-my-mind",
 							PublicationTime: 1268121600000,
 						},
-						BestBook: gr.GetBookGetBookByLegacyIdBookWorkBestBook{
+						BestBook: gr.BookWithWorkWorkBestBook{
 							LegacyId: 6609765,
-							PrimaryContributorEdge: gr.GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge{
-								Node: gr.GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor{
+							PrimaryContributorEdge: gr.BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge{
+								Node: gr.BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor{
 									LegacyId: 51942,
 								},
 							},
 						},
-						Editions: gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection{
-							Edges: []gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge{
+						Editions: gr.BookWithWorkWorkEditionsBooksConnection{
+							Edges: []gr.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge{
 								{
-									Node: gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
+									Node: gr.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
 										BookInfo: gr.BookInfo{
 											LegacyId: 6609765,
 											Title:    "Out of My Mind",
@@ -349,7 +350,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 									},
 								},
 								{
-									Node: gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
+									Node: gr.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
 										BookInfo: gr.BookInfo{
 											LegacyId: dupeEditionID, // Should be ignored since this is a dupe.
 											Title:    "OUT OF MY MIND",
@@ -367,7 +368,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 									},
 								},
 								{
-									Node: gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
+									Node: gr.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
 										BookInfo: gr.BookInfo{
 											LegacyId: 6609767, // Should be included since this is an audiobook.
 											Title:    "OUT OF MY MIND",
@@ -386,7 +387,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 									},
 								},
 								{
-									Node: gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
+									Node: gr.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
 										BookInfo: gr.BookInfo{
 											LegacyId: 6609766, // Should be included since it's a different language.
 											Title:    "Some other edition",
@@ -404,7 +405,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 									},
 								},
 								{
-									Node: gr.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
+									Node: gr.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook{
 										BookInfo: gr.BookInfo{
 											LegacyId: 6609768, // Should be excluded since the primary author doesn't match.
 											Title:    "misattributed translation",
@@ -419,7 +420,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 							},
 						},
 					},
-				}
+				}}
 				return nil
 
 			}
@@ -450,7 +451,7 @@ func TestGRGetBookDataIntegrity(t *testing.T) {
 		}).AnyTimes()
 
 	cache := newMemoryCache()
-	getter, err := NewGRGetter(cache, gql, &http.Client{Transport: upstream})
+	getter, err := NewGRGetter(cache, gql, &http.Client{Transport: upstream}, "")
 	require.NoError(t, err)
 
 	ctrl, err := NewController(cache, getter, nil, nil)
@@ -606,6 +607,202 @@ func TestBatchError(t *testing.T) {
 	assert.ErrorAs(t, err2, &gqlErr)
 }
 
+func TestLegacyAuthorIDtoKCA(t *testing.T) {
+	const xmlBody = `<?xml version="1.0" encoding="UTF-8"?>
+<GoodreadsResponse>
+	<author>
+		<name>H.G. Wells</name>
+		<books>
+			<book>
+				<authors>
+					<author>
+						<name>H.G. Wells</name>
+						<uri>kca://author/amzn1.gr.author.v1.ceXeF_yU3pr4RWEaisG6LQ</uri>
+					</author>
+				</authors>
+			</book>
+		</books>
+	</author>
+</GoodreadsResponse>`
+
+	t.Run("direct", func(t *testing.T) {
+		c := gomock.NewController(t)
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader(xmlBody)),
+				Request:    r,
+			}, nil
+		}).Times(1)
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: upstreamRT}}, "")
+		require.NoError(t, err)
+
+		kca, err := g.legacyAuthorIDtoKCA(t.Context(), 880695)
+		require.NoError(t, err)
+		assert.Equal(t, "kca://author/amzn1.gr.author.v1.ceXeF_yU3pr4RWEaisG6LQ", kca)
+	})
+
+	t.Run("byparr fallback", func(t *testing.T) {
+		c := gomock.NewController(t)
+
+		var replayed string
+		byparr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, err := io.ReadAll(r.Body)
+			assert.NoError(t, err)
+			var req byparrRequest
+			assert.NoError(t, json.Unmarshal(body, &req))
+			assert.Equal(t, "request.get", req.Cmd)
+			replayed = req.URL
+
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"status":"ok","solution":{"status":200,"response":%q}}`, xmlBody)
+		}))
+		t.Cleanup(byparr.Close)
+
+		// The AWS WAF challenge answers with a 202 and an empty body.
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusAccepted,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader("")),
+				Request:    r, // http.Transport sets this; the scoped URL is absolute.
+			}, nil
+		}).Times(1)
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: upstreamRT}}, byparr.URL)
+		require.NoError(t, err)
+
+		kca, err := g.legacyAuthorIDtoKCA(t.Context(), 880695)
+		require.NoError(t, err)
+		assert.Equal(t, "kca://author/amzn1.gr.author.v1.ceXeF_yU3pr4RWEaisG6LQ", kca)
+		assert.Equal(t, "https://www.goodreads.com/author/show/880695?key="+_grkey, replayed)
+	})
+
+	t.Run("403 replays via byparr", func(t *testing.T) {
+		c := gomock.NewController(t)
+		byparr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"status":"ok","solution":{"status":200,"response":%q}}`, xmlBody)
+		}))
+		t.Cleanup(byparr.Close)
+
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+		}).Times(1)
+		// Wired like NewUpstream: errorProxyTransport turns the 403 into an error.
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: errorProxyTransport{upstreamRT}}}, byparr.URL)
+		require.NoError(t, err)
+
+		kca, err := g.legacyAuthorIDtoKCA(t.Context(), 880695)
+		require.NoError(t, err)
+		assert.Equal(t, "kca://author/amzn1.gr.author.v1.ceXeF_yU3pr4RWEaisG6LQ", kca)
+	})
+
+	t.Run("byparr refused upstream", func(t *testing.T) {
+		c := gomock.NewController(t)
+		byparr := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"status":"ok","solution":{"status":403,"response":"<html>Forbidden</html>"}}`)
+		}))
+		t.Cleanup(byparr.Close)
+
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusAccepted, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+		}).Times(1)
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: upstreamRT}}, byparr.URL)
+		require.NoError(t, err)
+
+		_, err = g.legacyAuthorIDtoKCA(t.Context(), 880695)
+		assert.ErrorContains(t, err, "upstream returned 403")
+	})
+
+	t.Run("author not found", func(t *testing.T) {
+		c := gomock.NewController(t)
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader("author not found")),
+				Request:    r,
+			}, nil
+		}).Times(1)
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: upstreamRT}, "")
+		require.NoError(t, err)
+
+		_, err = g.legacyAuthorIDtoKCA(t.Context(), 30)
+		var s statusErr
+		require.ErrorAs(t, err, &s)
+		assert.Equal(t, http.StatusNotFound, s.Status())
+	})
+
+	t.Run("no byparr configured", func(t *testing.T) {
+		c := gomock.NewController(t)
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusAccepted,
+				Status:     "202 Accepted",
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader("")),
+				Request:    r,
+			}, nil
+		}).Times(1)
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: upstreamRT}, "")
+		require.NoError(t, err)
+
+		_, err = g.legacyAuthorIDtoKCA(t.Context(), 880695)
+		assert.ErrorContains(t, err, "202 Accepted")
+		assert.ErrorContains(t, err, "BYPARR_URL")
+	})
+}
+
+func TestUnwrapBrowserText(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, `[{"q":"a&b"}]`, string(unwrapBrowserText([]byte(
+		`<head><link rel="stylesheet" href="resource://content-accessible/plaintext.css"></head><body><pre>[{"q":"a&amp;b"}]</pre></body>`))))
+	assert.Equal(t, `[]`, string(unwrapBrowserText([]byte(`<html><body><pre style="word-wrap: break-word">[]</pre></body></html>`))))
+	assert.Equal(t, `[{"a":1}]`, string(unwrapBrowserText([]byte(`[{"a":1}]`))))
+}
+
+func TestParseLegacyAuthor(t *testing.T) {
+	t.Parallel()
+
+	const author = `<author><name>H.G. Wells</name><link>https://example.com/a</link><books><book><link>https://example.com/b</link><authors><author><name>H.G. Wells</name><link>https://example.com/a</link><uri>kca://author/x</uri></author></authors></book></books></author>`
+
+	for name, body := range map[string]string{
+		"rooted":           `<?xml version="1.0"?><GoodreadsResponse><Request><method>author_show</method></Request>` + author + `</GoodreadsResponse>`,
+		"rootless":         `<Request><method>author_show</method></Request>` + author + `trailing text`,
+		"starts at author": author,
+		"unmatched close":  author + `</GoodreadsResponse>`,
+		"trailing junk":    author + `<div><p>unclosed &nbsp; <br>`,
+		"byparr replay":    "\n  <Request>\n    <authentication>true</authentication>\n  </Request>\n  " + author + "\n\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, found, err := parseLegacyAuthor([]byte(body))
+			require.NoError(t, err)
+			require.True(t, found)
+			assert.Equal(t, "H.G. Wells", a.Name)
+			require.Len(t, a.Books, 1)
+			require.Len(t, a.Books[0].Book.Authors, 1)
+			assert.Equal(t, "kca://author/x", a.Books[0].Book.Authors[0].Author.URI)
+		})
+	}
+
+	t.Run("no author", func(t *testing.T) {
+		t.Parallel()
+		_, found, err := parseLegacyAuthor([]byte(`<GoodreadsResponse><Request/></GoodreadsResponse>`))
+		require.NoError(t, err)
+		assert.False(t, found)
+	})
+}
+
 func TestGRIntegration(t *testing.T) {
 	t.Parallel()
 
@@ -624,7 +821,7 @@ func TestGRIntegration(t *testing.T) {
 	gql, err := NewGRGQL(t.Context(), "", "", time.Second, 6, nil)
 	require.NoError(t, err)
 
-	getter, err := NewGRGetter(cache, gql, upstream)
+	getter, err := NewGRGetter(cache, gql, upstream, os.Getenv("BYPARR_URL"))
 	require.NoError(t, err)
 	ctrl, err := NewController(cache, getter, nil, nil)
 	go ctrl.Run(t.Context())
@@ -648,7 +845,7 @@ func TestGRIntegration(t *testing.T) {
 	t.Run("GetBook", func(t *testing.T) {
 		t.Parallel()
 		bookBytes, ttl, err := ctrl.GetBook(t.Context(), 394535)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.NotZero(t, ttl)
 
 		var work workResource
@@ -741,5 +938,71 @@ func TestGRIntegration(t *testing.T) {
 		recommended, err := getter.Recommendations(t.Context(), 0)
 		require.NoError(t, err)
 		assert.NotEmpty(t, recommended.WorkIDs)
+	})
+}
+
+type gqlFunc func(context.Context, *graphql.Request, *graphql.Response) error
+
+func (f gqlFunc) MakeRequest(ctx context.Context, req *graphql.Request, resp *graphql.Response) error {
+	return f(ctx, req, resp)
+}
+
+// TestGRGetBookPrefersKCA checks that GetBook looks a book up by KCA ID when
+// the mapping is known, and falls back to the legacy ID otherwise.
+func TestGRGetBookPrefersKCA(t *testing.T) {
+	t.Parallel()
+
+	const bookID, kca = int64(365990), "kca://book/amzn1.gr.book.v1.i-aa0ymWB_-ICVJYuY5Amg"
+	book := gr.BookWithWork{
+		BookInfo: gr.BookInfo{Id: kca, LegacyId: bookID, Title: "The Crossing"},
+		Work:     gr.BookWithWorkWork{LegacyId: 1930437, BestBook: gr.BookWithWorkWorkBestBook{LegacyId: bookID}},
+	}
+
+	for _, tt := range []struct {
+		name     string
+		remember string
+		kcaErr   error
+		want     []string
+	}{
+		{name: "unknown KCA uses legacy ID", want: []string{"GetBook"}},
+		{name: "known KCA", remember: kca, want: []string{"GetBookByKCA"}},
+		{name: "KCA lookup fails", remember: kca, kcaErr: errNotFound, want: []string{"GetBookByKCA", "GetBook"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var ops []string
+			gql := gqlFunc(func(_ context.Context, req *graphql.Request, resp *graphql.Response) error {
+				ops = append(ops, req.OpName)
+				switch r := resp.Data.(type) {
+				case *gr.GetBookByKCAResponse:
+					if tt.kcaErr != nil {
+						return tt.kcaErr
+					}
+					r.GetBook = gr.GetBookByKCAGetBook{BookWithWork: book}
+				case *gr.GetBookResponse:
+					r.GetBookByLegacyId = gr.GetBookGetBookByLegacyIdBook{BookWithWork: book}
+				}
+				return nil
+			})
+			g, err := NewGRGetter(newMemoryCache(), gql, nil, "")
+			require.NoError(t, err)
+			g.rememberBookKCA(t.Context(), bookID, tt.remember)
+
+			out, workID, _, err := g.GetBook(t.Context(), bookID, nil)
+			require.NoError(t, err)
+			assert.NotEmpty(t, out)
+			assert.Equal(t, int64(1930437), workID)
+			assert.Equal(t, tt.want, ops)
+		})
+	}
+
+	t.Run("KCA from an expired cache entry", func(t *testing.T) {
+		t.Parallel()
+		g, err := NewGRGetter(newMemoryCache(), nil, nil, "")
+		require.NoError(t, err)
+		cached, err := json.Marshal(mapToWorkResource(book.BookInfo, book.Work))
+		require.NoError(t, err)
+		assert.Equal(t, kca, g.bookKCA(t.Context(), bookID, cached))
+		assert.Empty(t, g.bookKCA(t.Context(), bookID+1, cached))
 	})
 }

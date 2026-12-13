@@ -100,6 +100,14 @@ A Postgres backend (any version) is required.
 Two docker compose example files are included as a reference:
 `docker-compose-gr.yml` and `docker-compose-hardcover.yml`.
 
+The G——R—— compose file also starts an optional
+[Byparr](https://github.com/thephaseless/byparr) container. The deprecated
+REST API sits behind an AWS WAF challenge which intermittently answers with
+a 202 and an empty body; Byparr solves it with a headless browser. It is not
+required for normal operation: remove the service and the `BYPARR_URL`
+environment variable and the app still works, it just surfaces the challenge
+as an error on the few legacy lookups that hit it.
+
 The app will use as much memory as it has available for in-memory caching, so
 it's recommended to run the container with a `--memory` limit or similar.
 

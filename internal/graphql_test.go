@@ -191,39 +191,14 @@ fragment WorkInfo on books {
 
 		expected := fmt.Sprintf(`query GetBook($%s_legacyId: Int!, $%s_getWorksByContributorInput: GetWorksByContributorInput!, $%s_pagination: PaginationInput!) {
   %s: getBookByLegacyId(legacyId: $%s_legacyId) {
-    ...BookInfo
-    work {
-      id
-      legacyId
-      details {
-        webUrl
-        publicationTime
-      }
-      bestBook {
-        legacyId
-        title
-        titlePrimary
-        primaryContributorEdge {
-          role
-          node {
-            legacyId
-          }
-        }
-      }
-      editions {
-        edges {
-          node {
-            ...BookInfo
-          }
-        }
-      }
-    }
+    ...BookWithWork
   }
   %s: getWorksByContributor(getWorksByContributorInput: $%s_getWorksByContributorInput, pagination: $%s_pagination) {
     edges {
       node {
         id
         bestBook {
+          id
           legacyId
           primaryContributorEdge {
             role
@@ -291,6 +266,35 @@ fragment BookInfo on Book {
   title
   titlePrimary
   webUrl
+}
+fragment BookWithWork on Book {
+  ...BookInfo
+  work {
+    id
+    legacyId
+    details {
+      webUrl
+      publicationTime
+    }
+    bestBook {
+      legacyId
+      title
+      titlePrimary
+      primaryContributorEdge {
+        role
+        node {
+          legacyId
+        }
+      }
+    }
+    editions {
+      edges {
+        node {
+          ...BookInfo
+        }
+      }
+    }
+  }
 }`, id1, id2, id2, id1, id1, id2, id2, id2)
 
 		assert.Equal(t, expected, query)

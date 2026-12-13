@@ -232,6 +232,38 @@ func (c *batchedgqlclient) flush(ctx context.Context) {
 			backoff *= 2
 		}
 
+		// A challenged upstream may reject both the merged POST (a WAF rule
+		// matches the query text) and the merged GET (over its URL limit).
+		// Split the batch and retry each query on its own, so one oversized
+		// query doesn't fail the whole batch.
+		if len(batch.subscribers) > 1 && isWAFChallenge(err) {
+			for id, sub := range batch.subscribers {
+				if err := sub.ctx.Err(); err != nil {
+					// The caller left; don't spend a request on it.
+					sub.respC <- err
+					delete(batch.subscribers, id)
+					continue
+				}
+				sresp := &graphql.Response{Data: &map[string]any{}}
+				if serr := c.wrapped.MakeRequest(ctx, sub.req, sresp); serr != nil {
+					// Map the error to a status like the merged path does: a
+					// field error's status if it has one, otherwise a 502.
+					sub.respC <- errors.Join(gqlStatusErr(serr), statusErr(502))
+					delete(batch.subscribers, id)
+					continue
+				}
+				byts, merr := json.Marshal(sresp.Data)
+				if merr != nil {
+					sub.respC <- merr
+					delete(batch.subscribers, id)
+					continue
+				}
+				sub.respC <- sonic.ConfigStd.Unmarshal(byts, &sub.resp.Data)
+				delete(batch.subscribers, id)
+			}
+			return
+		}
+
 		// Extract any field-level errors, and return them to their
 		// subscribers. We can ignore the top-level err in this case, because
 		// it's just the wrapped version of our response errors.
@@ -494,6 +526,15 @@ func (qb *queryBuilder) build() (string, map[string]any, error) {
 	}
 
 	return builder.String(), qb.vars, nil
+}
+
+// isWAFChallenge reports whether a batch failed because the upstream WAF
+// challenged the request. challengeRetryTransport reports every challenge
+// shape (a 403, or a 202 carrying the WAF's error JSON) as a 403, which
+// errorProxyTransport turns into a statusErr.
+func isWAFChallenge(err error) bool {
+	var s statusErr
+	return errors.As(err, &s) && s.Status() == http.StatusForbidden
 }
 
 // The Goodreads transport returns statusErr before genqlient can construct an
