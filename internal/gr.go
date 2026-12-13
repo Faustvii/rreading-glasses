@@ -292,10 +292,13 @@ func (g *GRGetter) Search(ctx context.Context, query string) ([]SearchResource, 
 			continue
 		}
 		result = append(result, SearchResource{
-			BookID: edge.Node.LegacyId,
-			WorkID: edge.Node.Work.LegacyId,
+			BookID:  edge.Node.LegacyId,
+			BookKCA: edge.Node.Id,
+			WorkID:  edge.Node.Work.LegacyId,
+			WorkKCA: edge.Node.Work.Id,
 			Author: SearchResourceAuthor{
-				ID: edge.Node.Work.BestBook.PrimaryContributorEdge.Node.LegacyId,
+				ID:  edge.Node.Work.BestBook.PrimaryContributorEdge.Node.LegacyId,
+				KCA: edge.Node.Work.BestBook.PrimaryContributorEdge.Node.Id,
 			},
 		})
 	}

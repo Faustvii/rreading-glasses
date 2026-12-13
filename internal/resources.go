@@ -108,16 +108,21 @@ type contributorResource struct {
 	Role      string `json:"Role"`
 }
 
-// SearchResource represents a single search result.
+// SearchResource represents a single search result. Legacy IDs remain the
+// primary keys for backward compatibility; the KCA fields carry the new
+// identifiers for forks that can use them.
 type SearchResource struct {
-	BookID int64                `json:"bookId"`
-	WorkID int64                `json:"workId"`
-	Author SearchResourceAuthor `json:"author"`
+	BookID  int64                `json:"bookId"`
+	BookKCA string               `json:"bookKca,omitempty"`
+	WorkID  int64                `json:"workId"`
+	WorkKCA string               `json:"workKca,omitempty"`
+	Author  SearchResourceAuthor `json:"author"`
 }
 
 // SearchResourceAuthor is a nested field on SearchResource.
 type SearchResourceAuthor struct {
-	ID int64 `json:"id"`
+	ID  int64  `json:"id"`
+	KCA string `json:"kca,omitempty"`
 }
 
 // RecommentationsResource contains recommended work IDs.

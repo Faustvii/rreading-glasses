@@ -886,10 +886,13 @@ func TestGRIntegration(t *testing.T) {
 		require.NoError(t, err)
 
 		expected := SearchResource{
-			BookID: 365990,
-			WorkID: 1930437,
+			BookID:  365990,
+			BookKCA: "kca://book/amzn1.gr.book.v1.i-aa0ymWB_-ICVJYuY5Amg",
+			WorkID:  1930437,
+			WorkKCA: "kca://work/amzn1.gr.work.v1.2-db5Xry2nHPiqQ2OVuQ0g",
 			Author: SearchResourceAuthor{
-				ID: 4178,
+				ID:  4178,
+				KCA: "kca://author/amzn1.gr.author.v1.VfEWMQPvTR8GjRuUBKEFag",
 			},
 		}
 		assert.Contains(t, results, expected)
