@@ -331,18 +331,18 @@ func (c *Controller) GetAuthor(ctx context.Context, authorID int64) ([]byte, tim
 	return c.lookupResource(ctx, AuthorKey(authorID), func(shared context.Context) (ttlpair, error) { return c.getAuthor(shared, authorID) })
 }
 
-// catalogStatus describes how much of an author's catalogue a response holds.
-type catalogStatus string
+// CatalogStatus describes how much of an author's catalogue a response holds.
+type CatalogStatus string
 
 const (
 	// catalogComplete means the last catalogue refresh listed every work.
-	catalogComplete catalogStatus = "complete"
+	catalogComplete CatalogStatus = "complete"
 	// catalogLoading means a refresh is pending or running, so GetAuthor
 	// serves a shallow author or a pre-refresh snapshot. Fetch again soon.
-	catalogLoading catalogStatus = "loading"
+	catalogLoading CatalogStatus = "loading"
 	// catalogTruncated means the last refresh finished but stopped at a page
 	// limit. The works are final until the next scheduled refresh.
-	catalogTruncated catalogStatus = "truncated"
+	catalogTruncated CatalogStatus = "truncated"
 )
 
 // truncatedAuthorKey marks an author whose last catalogue refresh stopped at
@@ -352,7 +352,7 @@ func truncatedAuthorKey(id int64) string { return fmt.Sprintf("author-truncated-
 // AuthorCatalogStatus reports whether the author's catalogue is complete,
 // still loading, or truncated by a page limit. Loading takes precedence,
 // because a running refresh replaces the previous result.
-func (c *Controller) AuthorCatalogStatus(ctx context.Context, authorID int64) catalogStatus {
+func (c *Controller) AuthorCatalogStatus(ctx context.Context, authorID int64) CatalogStatus {
 	if _, running := c.refreshing.Load(authorID); running {
 		return catalogLoading
 	}
