@@ -13,7 +13,7 @@ import (
 
 	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/blampe/rreading-glasses/internal"
-	charm "github.com/charmbracelet/log"
+	charm "charm.land/log/v2"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
