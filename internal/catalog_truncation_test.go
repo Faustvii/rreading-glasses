@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"net/http"
 	"testing"
 	"time"
 
@@ -163,7 +164,11 @@ func TestGRAuthorBookIDsReportsPageLimit(t *testing.T) {
 					}
 					return tt.err
 				}).Times(2)
-			g, err := NewGRGetter(newMemoryCache(), gql, nil, "")
+			// The legacy author list is unavailable, so the tail stops too.
+			upstream := newTestUpstream(roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return stubResponse(r, http.StatusInternalServerError, ""), nil
+			}))
+			g, err := NewGRGetter(newMemoryCache(), gql, upstream, "")
 			require.NoError(t, err)
 
 			var ids []int64

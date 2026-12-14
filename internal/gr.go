@@ -808,17 +808,21 @@ func (g *GRGetter) GetAuthorBooks(ctx context.Context, authorID int64) iter.Seq2
 const _grCursorLimit = "Cursor is too large for the limit"
 
 // authorBookIDs pages through the author's works and yields the best edition
-// of each work the author wrote.
+// of each work the author wrote. GraphQL serves only the first 500 entries;
+// past that, the rest comes from the legacy XML author list.
 func (g *GRGetter) authorBookIDs(ctx context.Context, authorID int64, authorKCA string) iter.Seq2[int64, error] {
 	return func(yield func(int64, error) bool) {
 		after := ""
+		served := 0 // Entries GraphQL returned, before our author checks.
+		seenBooks := map[int64]bool{}
+		seenWorks := map[string]bool{}
 		for {
 			works, err := gr.GetAuthorWorks(ctx, g.gql, gr.GetWorksByContributorInput{
 				Id: authorKCA,
 			}, gr.PaginationInput{Limit: 20, After: after})
 			if err != nil && strings.Contains(err.Error(), _grCursorLimit) {
-				Log(ctx).Warn("upstream page limit reached; catalogue is truncated", "author", authorID, "authorKCA", authorKCA, "after", after)
-				yield(0, fmt.Errorf("%w: %w", errCatalogTruncated, err))
+				Log(ctx).Info("upstream page limit reached; continuing with the legacy author list", "author", authorID, "authorKCA", authorKCA, "after", after, "served", served)
+				g.legacyAuthorTail(ctx, authorID, served, seenBooks, seenWorks, err, yield)
 				return
 			}
 			if err != nil {
@@ -828,6 +832,9 @@ func (g *GRGetter) authorBookIDs(ctx context.Context, authorID int64, authorKCA 
 			}
 
 			for _, w := range works.GetWorksByContributor.Edges {
+				served++
+				seenWorks[w.Node.Id] = true
+				seenBooks[w.Node.BestBook.LegacyId] = true
 				// Make sure it's actually our author and not a translator or something.
 				if w.Node.BestBook.PrimaryContributorEdge.Node.LegacyId != authorID {
 					continue // Wrong author.
@@ -847,6 +854,106 @@ func (g *GRGetter) authorBookIDs(ctx context.Context, authorID int64, authorKCA 
 			after = works.GetWorksByContributor.PageInfo.NextPageToken
 		}
 	}
+}
+
+// Bounds for reading an author's catalogue past the GraphQL window. The list
+// is sorted by rating count, and its tail is mostly translations, audiobooks
+// and unmerged duplicates, so the reader stops at a rating floor and a page
+// cap instead of loading thousands of near-empty entries.
+var (
+	_legacyListPageSize    = 100
+	_legacyListMaxPages    = 10
+	_legacyListRatingFloor = int64(5)
+	_legacyListPause       = time.Second // Between pages, to stay gentle on the deprecated API.
+)
+
+// legacyAuthorTail continues an author's catalogue from the legacy XML author
+// list, which has the same order as GraphQL but no 500-entry window. It
+// starts after the served entries GraphQL already returned, yields the books
+// the author is the primary author of, and ends with a truncation error when
+// it stops before the end of the list. limitErr is the GraphQL cursor error.
+func (g *GRGetter) legacyAuthorTail(
+	ctx context.Context,
+	authorID int64,
+	served int,
+	seenBooks map[int64]bool,
+	seenWorks map[string]bool,
+	limitErr error,
+	yield func(int64, error) bool,
+) {
+	truncate := func(reason string, err error) {
+		yield(0, truncationErr{reason: reason, err: err})
+	}
+
+	firstPage := served/_legacyListPageSize + 1
+	added := 0
+	for page := firstPage; page < firstPage+_legacyListMaxPages; page++ {
+		if page > firstPage {
+			select {
+			case <-ctx.Done():
+				yield(0, ctx.Err())
+				return
+			case <-time.After(_legacyListPause):
+			}
+		}
+
+		path := fmt.Sprintf("/author/list/%d?format=xml&key=%s&page=%d&per_page=%d", authorID, _grkey, page, _legacyListPageSize)
+		body, err := g.legacyGet(ctx, path)
+		if err != nil {
+			if ctx.Err() != nil {
+				yield(0, ctx.Err())
+				return
+			}
+			Log(ctx).Warn("problem reading legacy author list; catalogue is truncated", "author", authorID, "page", page, "err", err)
+			truncate(truncatedPageLimit, errors.Join(limitErr, err))
+			return
+		}
+		list, found, err := parseLegacyAuthorList(body)
+		if err == nil && found && list.Books.Total == 0 {
+			err = errors.New("author list has no total")
+		}
+		if err != nil || !found {
+			Log(ctx).Warn("unexpected legacy author list; catalogue is truncated", "author", authorID, "page", page, "err", err)
+			truncate(truncatedPageLimit, errors.Join(limitErr, err))
+			return
+		}
+
+		books := list.Books
+		for idx, row := range books.Book {
+			if books.Start+idx <= served {
+				continue // GraphQL already returned this entry.
+			}
+			if row.RatingsCount != nil && *row.RatingsCount < _legacyListRatingFloor {
+				Log(ctx).Info("legacy author list reached the rating floor; catalogue is truncated",
+					"author", authorID, "entry", books.Start+idx, "total", books.Total, "added", added)
+				truncate(truncatedRatingFloor, nil)
+				return
+			}
+			if row.ID == 0 || seenBooks[row.ID] || (row.Work.URI != "" && seenWorks[row.Work.URI]) {
+				continue
+			}
+			seenBooks[row.ID] = true
+			if row.Work.URI != "" {
+				seenWorks[row.Work.URI] = true
+			}
+			// The primary author comes first and has no role.
+			if len(row.Authors) == 0 || row.Authors[0].ID != authorID || row.Authors[0].Role != "" {
+				continue
+			}
+			added++
+			if !yield(row.ID, nil) {
+				return
+			}
+		}
+
+		if len(books.Book) == 0 || books.End >= books.Total {
+			Log(ctx).Info("legacy author list finished the catalogue", "author", authorID, "total", books.Total, "added", added)
+			return
+		}
+	}
+
+	Log(ctx).Info("legacy author list reached its page cap; catalogue is truncated", "author", authorID, "added", added)
+	truncate(truncatedLegacyPages, nil)
 }
 
 // Recommendations returns the trending works on the "explore" page.
@@ -975,6 +1082,42 @@ type legacyAuthor struct {
 	} `xml:"books"`
 }
 
+// legacyAuthorList is the part of the deprecated API's author list XML we
+// use. Books are sorted by rating count, most rated first.
+type legacyAuthorList struct {
+	Books struct {
+		Start int `xml:"start,attr"`
+		End   int `xml:"end,attr"`
+		Total int `xml:"total,attr"`
+		Book  []struct {
+			ID           int64  `xml:"id"`
+			RatingsCount *int64 `xml:"ratings_count"` // Nil when absent.
+			Work         struct {
+				ID  int64  `xml:"id"`
+				URI string `xml:"uri"`
+			} `xml:"work"`
+			Authors []struct {
+				ID   int64  `xml:"id"`
+				Role string `xml:"role"`
+			} `xml:"authors>author"`
+		} `xml:"book"`
+	} `xml:"books"`
+}
+
+// parseLegacyAuthorList decodes the first <author> element of an author list
+// response, with the same leniency as parseLegacyAuthor.
+func parseLegacyAuthorList(body []byte) (legacyAuthorList, bool, error) {
+	var l legacyAuthorList
+	found, err := decodeFirstElement(body, "author", &l)
+	for i := range l.Books.Book {
+		for j := range l.Books.Book[i].Authors {
+			l.Books.Book[i].Authors[j].Role = strings.TrimSpace(l.Books.Book[i].Authors[j].Role)
+		}
+		l.Books.Book[i].Work.URI = strings.TrimSpace(l.Books.Book[i].Work.URI)
+	}
+	return l, found, err
+}
+
 // parseLegacyAuthor decodes the first <author> element in body, at any depth.
 // The API normally nests it under a <GoodreadsResponse> root, but a Byparr
 // replay comes back without a root and with trailing content after it, so
@@ -982,6 +1125,14 @@ type legacyAuthor struct {
 // <author> in document order is always the top-level one: the nested book
 // authors come after it opens.
 func parseLegacyAuthor(body []byte) (legacyAuthor, bool, error) {
+	var a legacyAuthor
+	found, err := decodeFirstElement(body, "author", &a)
+	return a, found, err
+}
+
+// decodeFirstElement decodes the first element named local in body, at any
+// depth, into v. It reports false if there is no such element.
+func decodeFirstElement(body []byte, local string, v any) (bool, error) {
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	// Non-strict mode closes mismatched elements instead of failing. No
 	// AutoClose: the API's <link> elements have content.
@@ -991,20 +1142,19 @@ func parseLegacyAuthor(body []byte) (legacyAuthor, bool, error) {
 	for {
 		tok, err := dec.Token()
 		if errors.Is(err, io.EOF) {
-			return legacyAuthor{}, false, nil
+			return false, nil
 		}
 		if err != nil {
-			return legacyAuthor{}, false, err
+			return false, err
 		}
 		start, ok := tok.(xml.StartElement)
-		if !ok || start.Name.Local != "author" {
+		if !ok || start.Name.Local != local {
 			continue
 		}
-		var a legacyAuthor
-		if err := dec.DecodeElement(&a, &start); err != nil {
-			return legacyAuthor{}, false, err
+		if err := dec.DecodeElement(v, &start); err != nil {
+			return false, err
 		}
-		return a, true, nil
+		return true, nil
 	}
 }
 
