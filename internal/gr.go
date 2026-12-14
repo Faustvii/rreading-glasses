@@ -367,6 +367,7 @@ func (g *GRGetter) GetWork(ctx context.Context, workID int64, saveEditions editi
 
 	Log(ctx).Debug("getting work", "workID", workID)
 
+	var goneBookID int64
 	if ok {
 		var work workResource
 		_ = json.Unmarshal(workBytes, &work)
@@ -375,7 +376,13 @@ func (g *GRGetter) GetWork(ctx context.Context, workID int64, saveEditions editi
 		if bookID != 0 {
 			Log(ctx).Debug("found cached work", "workID", workID)
 			out, _, authorID, err := g.GetBook(ctx, bookID, saveEditions)
-			return out, authorID, err
+			if !errors.Is(err, errNotFound) {
+				return out, authorID, err
+			}
+			// The cached best edition is gone upstream, usually merged or
+			// deleted. Ask for the work's current best edition instead.
+			Log(ctx).Debug("cached best book is gone, looking up the current one", "workID", workID, "bookID", bookID, "err", err)
+			goneBookID = bookID
 		}
 	}
 
@@ -400,6 +407,10 @@ func (g *GRGetter) GetWork(ctx context.Context, workID int64, saveEditions editi
 	err = xml.NewDecoder(resp.Body).Decode(&r)
 	if err != nil {
 		return nil, 0, fmt.Errorf("parsing response: %w", err)
+	}
+
+	if goneBookID != 0 && r.BestBook.ID == goneBookID {
+		return nil, 0, fmt.Errorf("best book %d of work %d is gone: %w", goneBookID, workID, errNotFound)
 	}
 
 	out, _, authorID, err := g.GetBook(ctx, r.BestBook.ID, saveEditions)
@@ -513,11 +524,20 @@ func (g *GRGetter) fetchBook(ctx context.Context, bookID int64, kca string) (gr.
 		Log(ctx).Debug("book KCA lookup failed, using legacy ID", "bookID", bookID, "kca", kca, "err", err)
 	}
 	resp, err := gr.GetBook(ctx, g.gql, bookID)
+	if err != nil && strings.Contains(err.Error(), _grBookInvalid) {
+		// The batching client adds a synthetic 502, but the book is gone.
+		return gr.BookWithWork{}, errors.Join(errNotFound, err)
+	}
 	if err != nil {
 		return gr.BookWithWork{}, err
 	}
 	return resp.GetBookByLegacyId.BookWithWork, nil
 }
+
+// _grBookInvalid is the message GR returns for a book ID it no longer serves,
+// usually because the edition was merged or deleted. It arrives as a GraphQL
+// error on an HTTP 200 response.
+const _grBookInvalid = "Book is invalid"
 
 // mapToWorkResource maps a GR book (edition) to the WorkResource model expected by R.
 func mapToWorkResource(book gr.BookInfo, work gr.BookWithWorkWork) workResource {
