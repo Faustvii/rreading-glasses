@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.0](https://github.com/Faustvii/rreading-glasses/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+
+### Features
+
+* **gr:** continue truncated author catalogues from the legacy XML author list ([#66](https://github.com/Faustvii/rreading-glasses/issues/66)) ([8fd7cc0](https://github.com/Faustvii/rreading-glasses/commit/8fd7cc0f3803f5c667527b8279cef709fe36cbdd))
+
+
+### Bug Fixes
+
+* **gr:** skip invalid books and replace a gone cached best book ([#65](https://github.com/Faustvii/rreading-glasses/issues/65)) ([60a347f](https://github.com/Faustvii/rreading-glasses/commit/60a347f1b09b2fbbfce3913be0768b15063c2a4b))
+
 ## [1.4.0](https://github.com/Faustvii/rreading-glasses/compare/v1.3.0...v1.4.0) (2026-12-14)
 
 
