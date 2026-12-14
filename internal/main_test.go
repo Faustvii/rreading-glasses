@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	charm "github.com/charmbracelet/log"
+	charm "charm.land/log/v2"
 )
 
 func TestMain(m *testing.M) {

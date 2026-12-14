@@ -13,7 +13,7 @@ import (
 
 	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/blampe/rreading-glasses/internal"
-	charm "github.com/charmbracelet/log"
+	charm "charm.land/log/v2"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -160,7 +160,7 @@ func (b *Bust) Run() error {
 
 func init() {
 	// Limit our memory to 90% of what's free. This affects cache sizes.
-	_, err := memlimit.SetGoMemLimitWithOpts(
+	_, err := memlimit.Set(
 		memlimit.WithRatio(0.85),
 		memlimit.WithLogger(slog.Default()),
 		memlimit.WithProvider(
