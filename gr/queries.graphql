@@ -48,36 +48,51 @@ fragment BookInfo on Book {
   webUrl
 }
 
-query GetBook($legacyId: Int!) {
-  getBookByLegacyId(legacyId: $legacyId) {
-    ...BookInfo
+# BookWithWork is a book with its work, as GetBook and GetBookByKCA return it.
+fragment BookWithWork on Book {
+  ...BookInfo
 
-    work {
-      id
+  work {
+    id
+    legacyId
+    details {
+      webUrl
+      publicationTime
+    }
+    bestBook {
       legacyId
-      details {
-        webUrl
-        publicationTime
-      }
-      bestBook {
-        legacyId
-        title
-        titlePrimary
-        primaryContributorEdge {
-          role
-          node {
-            legacyId
-          }
-        }
-      }
-      editions {
-        edges {
-          node {
-            ...BookInfo
-          }
+      title
+      titlePrimary
+      primaryContributorEdge {
+        role
+        node {
+          legacyId
         }
       }
     }
+    editions {
+      edges {
+        node {
+          ...BookInfo
+        }
+      }
+    }
+  }
+}
+
+# GetBook looks a book up by its legacy ID. The upstream WAF blocks POST
+# bodies that contain this field, so the client sends it as a GET.
+query GetBook($legacyId: Int!) {
+  getBookByLegacyId(legacyId: $legacyId) {
+    ...BookWithWork
+  }
+}
+
+# GetBookByKCA looks a book up by its KCA ID. Prefer it when the KCA ID is
+# known: it batches as a normal POST.
+query GetBookByKCA($id: ID!) {
+  getBook(id: $id) {
+    ...BookWithWork
   }
 }
 
@@ -94,6 +109,7 @@ query GetAuthorWorks(
         # legacyId - causes an error
         id
         bestBook {
+          id
           legacyId
           primaryContributorEdge {
             role
@@ -135,11 +151,14 @@ query Search($query: String!) {
     edges {
       ... on SearchBookEdge {
         node {
+          id
           work {
+            id
             legacyId
             bestBook {
               primaryContributorEdge {
                 node {
+                  id
                   name
                   legacyId
                 }

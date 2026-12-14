@@ -220,6 +220,379 @@ func (v *BookInfoStatsBookOrWorkStats) GetRatingsCount() int64 { return v.Rating
 // GetRatingsSum returns BookInfoStatsBookOrWorkStats.RatingsSum, and is useful for accessing the field via an interface.
 func (v *BookInfoStatsBookOrWorkStats) GetRatingsSum() float64 { return v.RatingsSum }
 
+// BookWithWork is a book with its work, as GetBook and GetBookByKCA return it.
+type BookWithWork struct {
+	BookInfo `json:"-"`
+	Work     BookWithWorkWork `json:"work"`
+}
+
+// GetWork returns BookWithWork.Work, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetWork() BookWithWorkWork { return v.Work }
+
+// GetId returns BookWithWork.Id, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetId() string { return v.BookInfo.Id }
+
+// GetLegacyId returns BookWithWork.LegacyId, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetLegacyId() int64 { return v.BookInfo.LegacyId }
+
+// GetDescription returns BookWithWork.Description, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetDescription() string { return v.BookInfo.Description }
+
+// GetBookGenres returns BookWithWork.BookGenres, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetBookGenres() []BookInfoBookGenresBookGenre { return v.BookInfo.BookGenres }
+
+// GetBookSeries returns BookWithWork.BookSeries, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetBookSeries() []BookInfoBookSeries { return v.BookInfo.BookSeries }
+
+// GetDetails returns BookWithWork.Details, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetDetails() BookInfoDetailsBookDetails { return v.BookInfo.Details }
+
+// GetImageUrl returns BookWithWork.ImageUrl, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetImageUrl() string { return v.BookInfo.ImageUrl }
+
+// GetPrimaryContributorEdge returns BookWithWork.PrimaryContributorEdge, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetPrimaryContributorEdge() BookInfoPrimaryContributorEdgeBookContributorEdge {
+	return v.BookInfo.PrimaryContributorEdge
+}
+
+// GetStats returns BookWithWork.Stats, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetStats() BookInfoStatsBookOrWorkStats { return v.BookInfo.Stats }
+
+// GetTitle returns BookWithWork.Title, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetTitle() string { return v.BookInfo.Title }
+
+// GetTitlePrimary returns BookWithWork.TitlePrimary, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetTitlePrimary() string { return v.BookInfo.TitlePrimary }
+
+// GetWebUrl returns BookWithWork.WebUrl, and is useful for accessing the field via an interface.
+func (v *BookWithWork) GetWebUrl() string { return v.BookInfo.WebUrl }
+
+func (v *BookWithWork) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*BookWithWork
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.BookWithWork = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.BookInfo)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalBookWithWork struct {
+	Work BookWithWorkWork `json:"work"`
+
+	Id string `json:"id"`
+
+	LegacyId int64 `json:"legacyId"`
+
+	Description string `json:"description"`
+
+	BookGenres []BookInfoBookGenresBookGenre `json:"bookGenres"`
+
+	BookSeries []BookInfoBookSeries `json:"bookSeries"`
+
+	Details BookInfoDetailsBookDetails `json:"details"`
+
+	ImageUrl string `json:"imageUrl"`
+
+	PrimaryContributorEdge BookInfoPrimaryContributorEdgeBookContributorEdge `json:"primaryContributorEdge"`
+
+	Stats BookInfoStatsBookOrWorkStats `json:"stats"`
+
+	Title string `json:"title"`
+
+	TitlePrimary string `json:"titlePrimary"`
+
+	WebUrl string `json:"webUrl"`
+}
+
+func (v *BookWithWork) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *BookWithWork) __premarshalJSON() (*__premarshalBookWithWork, error) {
+	var retval __premarshalBookWithWork
+
+	retval.Work = v.Work
+	retval.Id = v.BookInfo.Id
+	retval.LegacyId = v.BookInfo.LegacyId
+	retval.Description = v.BookInfo.Description
+	retval.BookGenres = v.BookInfo.BookGenres
+	retval.BookSeries = v.BookInfo.BookSeries
+	retval.Details = v.BookInfo.Details
+	retval.ImageUrl = v.BookInfo.ImageUrl
+	retval.PrimaryContributorEdge = v.BookInfo.PrimaryContributorEdge
+	retval.Stats = v.BookInfo.Stats
+	retval.Title = v.BookInfo.Title
+	retval.TitlePrimary = v.BookInfo.TitlePrimary
+	retval.WebUrl = v.BookInfo.WebUrl
+	return &retval, nil
+}
+
+// BookWithWorkWork includes the requested fields of the GraphQL type Work.
+type BookWithWorkWork struct {
+	Id       string                                  `json:"id"`
+	LegacyId int64                                   `json:"legacyId"`
+	Details  BookWithWorkWorkDetails                 `json:"details"`
+	BestBook BookWithWorkWorkBestBook                `json:"bestBook"`
+	Editions BookWithWorkWorkEditionsBooksConnection `json:"editions"`
+}
+
+// GetId returns BookWithWorkWork.Id, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWork) GetId() string { return v.Id }
+
+// GetLegacyId returns BookWithWorkWork.LegacyId, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWork) GetLegacyId() int64 { return v.LegacyId }
+
+// GetDetails returns BookWithWorkWork.Details, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWork) GetDetails() BookWithWorkWorkDetails { return v.Details }
+
+// GetBestBook returns BookWithWorkWork.BestBook, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWork) GetBestBook() BookWithWorkWorkBestBook { return v.BestBook }
+
+// GetEditions returns BookWithWorkWork.Editions, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWork) GetEditions() BookWithWorkWorkEditionsBooksConnection { return v.Editions }
+
+// BookWithWorkWorkBestBook includes the requested fields of the GraphQL type Book.
+type BookWithWorkWorkBestBook struct {
+	LegacyId               int64                                                             `json:"legacyId"`
+	Title                  string                                                            `json:"title"`
+	TitlePrimary           string                                                            `json:"titlePrimary"`
+	PrimaryContributorEdge BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge `json:"primaryContributorEdge"`
+}
+
+// GetLegacyId returns BookWithWorkWorkBestBook.LegacyId, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBook) GetLegacyId() int64 { return v.LegacyId }
+
+// GetTitle returns BookWithWorkWorkBestBook.Title, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBook) GetTitle() string { return v.Title }
+
+// GetTitlePrimary returns BookWithWorkWorkBestBook.TitlePrimary, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBook) GetTitlePrimary() string { return v.TitlePrimary }
+
+// GetPrimaryContributorEdge returns BookWithWorkWorkBestBook.PrimaryContributorEdge, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBook) GetPrimaryContributorEdge() BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge {
+	return v.PrimaryContributorEdge
+}
+
+// BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge includes the requested fields of the GraphQL type BookContributorEdge.
+type BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge struct {
+	Role string                                                                           `json:"role"`
+	Node BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor `json:"node"`
+}
+
+// GetRole returns BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge.Role, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge) GetRole() string {
+	return v.Role
+}
+
+// GetNode returns BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge.Node, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdge) GetNode() BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor {
+	return v.Node
+}
+
+// BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor includes the requested fields of the GraphQL type Contributor.
+type BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor struct {
+	LegacyId int64 `json:"legacyId"`
+}
+
+// GetLegacyId returns BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor.LegacyId, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor) GetLegacyId() int64 {
+	return v.LegacyId
+}
+
+// BookWithWorkWorkDetails includes the requested fields of the GraphQL type WorkDetails.
+type BookWithWorkWorkDetails struct {
+	WebUrl          string  `json:"webUrl"`
+	PublicationTime float64 `json:"publicationTime"`
+}
+
+// GetWebUrl returns BookWithWorkWorkDetails.WebUrl, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkDetails) GetWebUrl() string { return v.WebUrl }
+
+// GetPublicationTime returns BookWithWorkWorkDetails.PublicationTime, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkDetails) GetPublicationTime() float64 { return v.PublicationTime }
+
+// BookWithWorkWorkEditionsBooksConnection includes the requested fields of the GraphQL type BooksConnection.
+type BookWithWorkWorkEditionsBooksConnection struct {
+	Edges []BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge `json:"edges"`
+}
+
+// GetEdges returns BookWithWorkWorkEditionsBooksConnection.Edges, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnection) GetEdges() []BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge {
+	return v.Edges
+}
+
+// BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge includes the requested fields of the GraphQL type BooksEdge.
+type BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge struct {
+	Node BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook `json:"node"`
+}
+
+// GetNode returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge.Node, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdge) GetNode() BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook {
+	return v.Node
+}
+
+// BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook includes the requested fields of the GraphQL type Book.
+type BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook struct {
+	BookInfo `json:"-"`
+}
+
+// GetId returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Id, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetId() string {
+	return v.BookInfo.Id
+}
+
+// GetLegacyId returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.LegacyId, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetLegacyId() int64 {
+	return v.BookInfo.LegacyId
+}
+
+// GetDescription returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Description, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetDescription() string {
+	return v.BookInfo.Description
+}
+
+// GetBookGenres returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.BookGenres, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetBookGenres() []BookInfoBookGenresBookGenre {
+	return v.BookInfo.BookGenres
+}
+
+// GetBookSeries returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.BookSeries, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetBookSeries() []BookInfoBookSeries {
+	return v.BookInfo.BookSeries
+}
+
+// GetDetails returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Details, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetDetails() BookInfoDetailsBookDetails {
+	return v.BookInfo.Details
+}
+
+// GetImageUrl returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.ImageUrl, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetImageUrl() string {
+	return v.BookInfo.ImageUrl
+}
+
+// GetPrimaryContributorEdge returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.PrimaryContributorEdge, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetPrimaryContributorEdge() BookInfoPrimaryContributorEdgeBookContributorEdge {
+	return v.BookInfo.PrimaryContributorEdge
+}
+
+// GetStats returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Stats, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetStats() BookInfoStatsBookOrWorkStats {
+	return v.BookInfo.Stats
+}
+
+// GetTitle returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Title, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetTitle() string {
+	return v.BookInfo.Title
+}
+
+// GetTitlePrimary returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.TitlePrimary, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetTitlePrimary() string {
+	return v.BookInfo.TitlePrimary
+}
+
+// GetWebUrl returns BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.WebUrl, and is useful for accessing the field via an interface.
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetWebUrl() string {
+	return v.BookInfo.WebUrl
+}
+
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.BookInfo)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalBookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook struct {
+	Id string `json:"id"`
+
+	LegacyId int64 `json:"legacyId"`
+
+	Description string `json:"description"`
+
+	BookGenres []BookInfoBookGenresBookGenre `json:"bookGenres"`
+
+	BookSeries []BookInfoBookSeries `json:"bookSeries"`
+
+	Details BookInfoDetailsBookDetails `json:"details"`
+
+	ImageUrl string `json:"imageUrl"`
+
+	PrimaryContributorEdge BookInfoPrimaryContributorEdgeBookContributorEdge `json:"primaryContributorEdge"`
+
+	Stats BookInfoStatsBookOrWorkStats `json:"stats"`
+
+	Title string `json:"title"`
+
+	TitlePrimary string `json:"titlePrimary"`
+
+	WebUrl string `json:"webUrl"`
+}
+
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *BookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) __premarshalJSON() (*__premarshalBookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook, error) {
+	var retval __premarshalBookWithWorkWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook
+
+	retval.Id = v.BookInfo.Id
+	retval.LegacyId = v.BookInfo.LegacyId
+	retval.Description = v.BookInfo.Description
+	retval.BookGenres = v.BookInfo.BookGenres
+	retval.BookSeries = v.BookInfo.BookSeries
+	retval.Details = v.BookInfo.Details
+	retval.ImageUrl = v.BookInfo.ImageUrl
+	retval.PrimaryContributorEdge = v.BookInfo.PrimaryContributorEdge
+	retval.Stats = v.BookInfo.Stats
+	retval.Title = v.BookInfo.Title
+	retval.TitlePrimary = v.BookInfo.TitlePrimary
+	retval.WebUrl = v.BookInfo.WebUrl
+	return &retval, nil
+}
+
 // GetAuthorWorksGetWorksByContributorContributorWorksConnection includes the requested fields of the GraphQL type ContributorWorksConnection.
 type GetAuthorWorksGetWorksByContributorContributorWorksConnection struct {
 	Edges    []GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdge `json:"edges"`
@@ -264,9 +637,15 @@ func (v *GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContr
 
 // GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBook includes the requested fields of the GraphQL type Book.
 type GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBook struct {
+	Id                        string                                                                                                                                               `json:"id"`
 	LegacyId                  int64                                                                                                                                                `json:"legacyId"`
 	PrimaryContributorEdge    GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBookPrimaryContributorEdgeBookContributorEdge      `json:"primaryContributorEdge"`
 	SecondaryContributorEdges []GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBookSecondaryContributorEdgesBookContributorEdge `json:"secondaryContributorEdges"`
+}
+
+// GetId returns GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBook.Id, and is useful for accessing the field via an interface.
+func (v *GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBook) GetId() string {
+	return v.Id
 }
 
 // GetLegacyId returns GetAuthorWorksGetWorksByContributorContributorWorksConnectionEdgesContributorWorksEdgeNodeWorkBestBook.LegacyId, and is useful for accessing the field via an interface.
@@ -346,60 +725,205 @@ func (v *GetAuthorWorksResponse) GetGetWorksByContributor() GetAuthorWorksGetWor
 	return v.GetWorksByContributor
 }
 
+// GetBookByKCAGetBook includes the requested fields of the GraphQL type Book.
+type GetBookByKCAGetBook struct {
+	BookWithWork `json:"-"`
+}
+
+// GetWork returns GetBookByKCAGetBook.Work, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetWork() BookWithWorkWork { return v.BookWithWork.Work }
+
+// GetId returns GetBookByKCAGetBook.Id, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetId() string { return v.BookWithWork.BookInfo.Id }
+
+// GetLegacyId returns GetBookByKCAGetBook.LegacyId, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetLegacyId() int64 { return v.BookWithWork.BookInfo.LegacyId }
+
+// GetDescription returns GetBookByKCAGetBook.Description, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetDescription() string { return v.BookWithWork.BookInfo.Description }
+
+// GetBookGenres returns GetBookByKCAGetBook.BookGenres, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetBookGenres() []BookInfoBookGenresBookGenre {
+	return v.BookWithWork.BookInfo.BookGenres
+}
+
+// GetBookSeries returns GetBookByKCAGetBook.BookSeries, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetBookSeries() []BookInfoBookSeries {
+	return v.BookWithWork.BookInfo.BookSeries
+}
+
+// GetDetails returns GetBookByKCAGetBook.Details, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetDetails() BookInfoDetailsBookDetails {
+	return v.BookWithWork.BookInfo.Details
+}
+
+// GetImageUrl returns GetBookByKCAGetBook.ImageUrl, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetImageUrl() string { return v.BookWithWork.BookInfo.ImageUrl }
+
+// GetPrimaryContributorEdge returns GetBookByKCAGetBook.PrimaryContributorEdge, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetPrimaryContributorEdge() BookInfoPrimaryContributorEdgeBookContributorEdge {
+	return v.BookWithWork.BookInfo.PrimaryContributorEdge
+}
+
+// GetStats returns GetBookByKCAGetBook.Stats, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetStats() BookInfoStatsBookOrWorkStats {
+	return v.BookWithWork.BookInfo.Stats
+}
+
+// GetTitle returns GetBookByKCAGetBook.Title, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetTitle() string { return v.BookWithWork.BookInfo.Title }
+
+// GetTitlePrimary returns GetBookByKCAGetBook.TitlePrimary, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetTitlePrimary() string { return v.BookWithWork.BookInfo.TitlePrimary }
+
+// GetWebUrl returns GetBookByKCAGetBook.WebUrl, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAGetBook) GetWebUrl() string { return v.BookWithWork.BookInfo.WebUrl }
+
+func (v *GetBookByKCAGetBook) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetBookByKCAGetBook
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetBookByKCAGetBook = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.BookWithWork)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalGetBookByKCAGetBook struct {
+	Work BookWithWorkWork `json:"work"`
+
+	Id string `json:"id"`
+
+	LegacyId int64 `json:"legacyId"`
+
+	Description string `json:"description"`
+
+	BookGenres []BookInfoBookGenresBookGenre `json:"bookGenres"`
+
+	BookSeries []BookInfoBookSeries `json:"bookSeries"`
+
+	Details BookInfoDetailsBookDetails `json:"details"`
+
+	ImageUrl string `json:"imageUrl"`
+
+	PrimaryContributorEdge BookInfoPrimaryContributorEdgeBookContributorEdge `json:"primaryContributorEdge"`
+
+	Stats BookInfoStatsBookOrWorkStats `json:"stats"`
+
+	Title string `json:"title"`
+
+	TitlePrimary string `json:"titlePrimary"`
+
+	WebUrl string `json:"webUrl"`
+}
+
+func (v *GetBookByKCAGetBook) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetBookByKCAGetBook) __premarshalJSON() (*__premarshalGetBookByKCAGetBook, error) {
+	var retval __premarshalGetBookByKCAGetBook
+
+	retval.Work = v.BookWithWork.Work
+	retval.Id = v.BookWithWork.BookInfo.Id
+	retval.LegacyId = v.BookWithWork.BookInfo.LegacyId
+	retval.Description = v.BookWithWork.BookInfo.Description
+	retval.BookGenres = v.BookWithWork.BookInfo.BookGenres
+	retval.BookSeries = v.BookWithWork.BookInfo.BookSeries
+	retval.Details = v.BookWithWork.BookInfo.Details
+	retval.ImageUrl = v.BookWithWork.BookInfo.ImageUrl
+	retval.PrimaryContributorEdge = v.BookWithWork.BookInfo.PrimaryContributorEdge
+	retval.Stats = v.BookWithWork.BookInfo.Stats
+	retval.Title = v.BookWithWork.BookInfo.Title
+	retval.TitlePrimary = v.BookWithWork.BookInfo.TitlePrimary
+	retval.WebUrl = v.BookWithWork.BookInfo.WebUrl
+	return &retval, nil
+}
+
+// GetBookByKCAResponse is returned by GetBookByKCA on success.
+type GetBookByKCAResponse struct {
+	GetBook GetBookByKCAGetBook `json:"getBook"`
+}
+
+// GetGetBook returns GetBookByKCAResponse.GetBook, and is useful for accessing the field via an interface.
+func (v *GetBookByKCAResponse) GetGetBook() GetBookByKCAGetBook { return v.GetBook }
+
 // GetBookGetBookByLegacyIdBook includes the requested fields of the GraphQL type Book.
 type GetBookGetBookByLegacyIdBook struct {
-	BookInfo `json:"-"`
-	Work     GetBookGetBookByLegacyIdBookWork `json:"work"`
+	BookWithWork `json:"-"`
 }
 
 // GetWork returns GetBookGetBookByLegacyIdBook.Work, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetWork() GetBookGetBookByLegacyIdBookWork { return v.Work }
+func (v *GetBookGetBookByLegacyIdBook) GetWork() BookWithWorkWork { return v.BookWithWork.Work }
 
 // GetId returns GetBookGetBookByLegacyIdBook.Id, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetId() string { return v.BookInfo.Id }
+func (v *GetBookGetBookByLegacyIdBook) GetId() string { return v.BookWithWork.BookInfo.Id }
 
 // GetLegacyId returns GetBookGetBookByLegacyIdBook.LegacyId, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetLegacyId() int64 { return v.BookInfo.LegacyId }
+func (v *GetBookGetBookByLegacyIdBook) GetLegacyId() int64 { return v.BookWithWork.BookInfo.LegacyId }
 
 // GetDescription returns GetBookGetBookByLegacyIdBook.Description, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetDescription() string { return v.BookInfo.Description }
+func (v *GetBookGetBookByLegacyIdBook) GetDescription() string {
+	return v.BookWithWork.BookInfo.Description
+}
 
 // GetBookGenres returns GetBookGetBookByLegacyIdBook.BookGenres, and is useful for accessing the field via an interface.
 func (v *GetBookGetBookByLegacyIdBook) GetBookGenres() []BookInfoBookGenresBookGenre {
-	return v.BookInfo.BookGenres
+	return v.BookWithWork.BookInfo.BookGenres
 }
 
 // GetBookSeries returns GetBookGetBookByLegacyIdBook.BookSeries, and is useful for accessing the field via an interface.
 func (v *GetBookGetBookByLegacyIdBook) GetBookSeries() []BookInfoBookSeries {
-	return v.BookInfo.BookSeries
+	return v.BookWithWork.BookInfo.BookSeries
 }
 
 // GetDetails returns GetBookGetBookByLegacyIdBook.Details, and is useful for accessing the field via an interface.
 func (v *GetBookGetBookByLegacyIdBook) GetDetails() BookInfoDetailsBookDetails {
-	return v.BookInfo.Details
+	return v.BookWithWork.BookInfo.Details
 }
 
 // GetImageUrl returns GetBookGetBookByLegacyIdBook.ImageUrl, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetImageUrl() string { return v.BookInfo.ImageUrl }
+func (v *GetBookGetBookByLegacyIdBook) GetImageUrl() string { return v.BookWithWork.BookInfo.ImageUrl }
 
 // GetPrimaryContributorEdge returns GetBookGetBookByLegacyIdBook.PrimaryContributorEdge, and is useful for accessing the field via an interface.
 func (v *GetBookGetBookByLegacyIdBook) GetPrimaryContributorEdge() BookInfoPrimaryContributorEdgeBookContributorEdge {
-	return v.BookInfo.PrimaryContributorEdge
+	return v.BookWithWork.BookInfo.PrimaryContributorEdge
 }
 
 // GetStats returns GetBookGetBookByLegacyIdBook.Stats, and is useful for accessing the field via an interface.
 func (v *GetBookGetBookByLegacyIdBook) GetStats() BookInfoStatsBookOrWorkStats {
-	return v.BookInfo.Stats
+	return v.BookWithWork.BookInfo.Stats
 }
 
 // GetTitle returns GetBookGetBookByLegacyIdBook.Title, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetTitle() string { return v.BookInfo.Title }
+func (v *GetBookGetBookByLegacyIdBook) GetTitle() string { return v.BookWithWork.BookInfo.Title }
 
 // GetTitlePrimary returns GetBookGetBookByLegacyIdBook.TitlePrimary, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetTitlePrimary() string { return v.BookInfo.TitlePrimary }
+func (v *GetBookGetBookByLegacyIdBook) GetTitlePrimary() string {
+	return v.BookWithWork.BookInfo.TitlePrimary
+}
 
 // GetWebUrl returns GetBookGetBookByLegacyIdBook.WebUrl, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBook) GetWebUrl() string { return v.BookInfo.WebUrl }
+func (v *GetBookGetBookByLegacyIdBook) GetWebUrl() string { return v.BookWithWork.BookInfo.WebUrl }
 
 func (v *GetBookGetBookByLegacyIdBook) UnmarshalJSON(b []byte) error {
 
@@ -419,7 +943,7 @@ func (v *GetBookGetBookByLegacyIdBook) UnmarshalJSON(b []byte) error {
 	}
 
 	err = json.Unmarshal(
-		b, &v.BookInfo)
+		b, &v.BookWithWork)
 	if err != nil {
 		return err
 	}
@@ -427,7 +951,7 @@ func (v *GetBookGetBookByLegacyIdBook) UnmarshalJSON(b []byte) error {
 }
 
 type __premarshalGetBookGetBookByLegacyIdBook struct {
-	Work GetBookGetBookByLegacyIdBookWork `json:"work"`
+	Work BookWithWorkWork `json:"work"`
 
 	Id string `json:"id"`
 
@@ -465,273 +989,19 @@ func (v *GetBookGetBookByLegacyIdBook) MarshalJSON() ([]byte, error) {
 func (v *GetBookGetBookByLegacyIdBook) __premarshalJSON() (*__premarshalGetBookGetBookByLegacyIdBook, error) {
 	var retval __premarshalGetBookGetBookByLegacyIdBook
 
-	retval.Work = v.Work
-	retval.Id = v.BookInfo.Id
-	retval.LegacyId = v.BookInfo.LegacyId
-	retval.Description = v.BookInfo.Description
-	retval.BookGenres = v.BookInfo.BookGenres
-	retval.BookSeries = v.BookInfo.BookSeries
-	retval.Details = v.BookInfo.Details
-	retval.ImageUrl = v.BookInfo.ImageUrl
-	retval.PrimaryContributorEdge = v.BookInfo.PrimaryContributorEdge
-	retval.Stats = v.BookInfo.Stats
-	retval.Title = v.BookInfo.Title
-	retval.TitlePrimary = v.BookInfo.TitlePrimary
-	retval.WebUrl = v.BookInfo.WebUrl
-	return &retval, nil
-}
-
-// GetBookGetBookByLegacyIdBookWork includes the requested fields of the GraphQL type Work.
-type GetBookGetBookByLegacyIdBookWork struct {
-	Id       string                                                  `json:"id"`
-	LegacyId int64                                                   `json:"legacyId"`
-	Details  GetBookGetBookByLegacyIdBookWorkDetails                 `json:"details"`
-	BestBook GetBookGetBookByLegacyIdBookWorkBestBook                `json:"bestBook"`
-	Editions GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection `json:"editions"`
-}
-
-// GetId returns GetBookGetBookByLegacyIdBookWork.Id, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWork) GetId() string { return v.Id }
-
-// GetLegacyId returns GetBookGetBookByLegacyIdBookWork.LegacyId, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWork) GetLegacyId() int64 { return v.LegacyId }
-
-// GetDetails returns GetBookGetBookByLegacyIdBookWork.Details, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWork) GetDetails() GetBookGetBookByLegacyIdBookWorkDetails {
-	return v.Details
-}
-
-// GetBestBook returns GetBookGetBookByLegacyIdBookWork.BestBook, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWork) GetBestBook() GetBookGetBookByLegacyIdBookWorkBestBook {
-	return v.BestBook
-}
-
-// GetEditions returns GetBookGetBookByLegacyIdBookWork.Editions, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWork) GetEditions() GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection {
-	return v.Editions
-}
-
-// GetBookGetBookByLegacyIdBookWorkBestBook includes the requested fields of the GraphQL type Book.
-type GetBookGetBookByLegacyIdBookWorkBestBook struct {
-	LegacyId               int64                                                                             `json:"legacyId"`
-	Title                  string                                                                            `json:"title"`
-	TitlePrimary           string                                                                            `json:"titlePrimary"`
-	PrimaryContributorEdge GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge `json:"primaryContributorEdge"`
-}
-
-// GetLegacyId returns GetBookGetBookByLegacyIdBookWorkBestBook.LegacyId, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBook) GetLegacyId() int64 { return v.LegacyId }
-
-// GetTitle returns GetBookGetBookByLegacyIdBookWorkBestBook.Title, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBook) GetTitle() string { return v.Title }
-
-// GetTitlePrimary returns GetBookGetBookByLegacyIdBookWorkBestBook.TitlePrimary, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBook) GetTitlePrimary() string { return v.TitlePrimary }
-
-// GetPrimaryContributorEdge returns GetBookGetBookByLegacyIdBookWorkBestBook.PrimaryContributorEdge, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBook) GetPrimaryContributorEdge() GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge {
-	return v.PrimaryContributorEdge
-}
-
-// GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge includes the requested fields of the GraphQL type BookContributorEdge.
-type GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge struct {
-	Role string                                                                                           `json:"role"`
-	Node GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor `json:"node"`
-}
-
-// GetRole returns GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge.Role, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge) GetRole() string {
-	return v.Role
-}
-
-// GetNode returns GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge.Node, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdge) GetNode() GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor {
-	return v.Node
-}
-
-// GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor includes the requested fields of the GraphQL type Contributor.
-type GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor struct {
-	LegacyId int64 `json:"legacyId"`
-}
-
-// GetLegacyId returns GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor.LegacyId, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor) GetLegacyId() int64 {
-	return v.LegacyId
-}
-
-// GetBookGetBookByLegacyIdBookWorkDetails includes the requested fields of the GraphQL type WorkDetails.
-type GetBookGetBookByLegacyIdBookWorkDetails struct {
-	WebUrl          string  `json:"webUrl"`
-	PublicationTime float64 `json:"publicationTime"`
-}
-
-// GetWebUrl returns GetBookGetBookByLegacyIdBookWorkDetails.WebUrl, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkDetails) GetWebUrl() string { return v.WebUrl }
-
-// GetPublicationTime returns GetBookGetBookByLegacyIdBookWorkDetails.PublicationTime, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkDetails) GetPublicationTime() float64 {
-	return v.PublicationTime
-}
-
-// GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection includes the requested fields of the GraphQL type BooksConnection.
-type GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection struct {
-	Edges []GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge `json:"edges"`
-}
-
-// GetEdges returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection.Edges, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnection) GetEdges() []GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge {
-	return v.Edges
-}
-
-// GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge includes the requested fields of the GraphQL type BooksEdge.
-type GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge struct {
-	Node GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook `json:"node"`
-}
-
-// GetNode returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge.Node, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdge) GetNode() GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook {
-	return v.Node
-}
-
-// GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook includes the requested fields of the GraphQL type Book.
-type GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook struct {
-	BookInfo `json:"-"`
-}
-
-// GetId returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Id, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetId() string {
-	return v.BookInfo.Id
-}
-
-// GetLegacyId returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.LegacyId, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetLegacyId() int64 {
-	return v.BookInfo.LegacyId
-}
-
-// GetDescription returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Description, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetDescription() string {
-	return v.BookInfo.Description
-}
-
-// GetBookGenres returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.BookGenres, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetBookGenres() []BookInfoBookGenresBookGenre {
-	return v.BookInfo.BookGenres
-}
-
-// GetBookSeries returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.BookSeries, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetBookSeries() []BookInfoBookSeries {
-	return v.BookInfo.BookSeries
-}
-
-// GetDetails returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Details, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetDetails() BookInfoDetailsBookDetails {
-	return v.BookInfo.Details
-}
-
-// GetImageUrl returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.ImageUrl, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetImageUrl() string {
-	return v.BookInfo.ImageUrl
-}
-
-// GetPrimaryContributorEdge returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.PrimaryContributorEdge, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetPrimaryContributorEdge() BookInfoPrimaryContributorEdgeBookContributorEdge {
-	return v.BookInfo.PrimaryContributorEdge
-}
-
-// GetStats returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Stats, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetStats() BookInfoStatsBookOrWorkStats {
-	return v.BookInfo.Stats
-}
-
-// GetTitle returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.Title, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetTitle() string {
-	return v.BookInfo.Title
-}
-
-// GetTitlePrimary returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.TitlePrimary, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetTitlePrimary() string {
-	return v.BookInfo.TitlePrimary
-}
-
-// GetWebUrl returns GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook.WebUrl, and is useful for accessing the field via an interface.
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) GetWebUrl() string {
-	return v.BookInfo.WebUrl
-}
-
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	err = json.Unmarshal(
-		b, &v.BookInfo)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-type __premarshalGetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook struct {
-	Id string `json:"id"`
-
-	LegacyId int64 `json:"legacyId"`
-
-	Description string `json:"description"`
-
-	BookGenres []BookInfoBookGenresBookGenre `json:"bookGenres"`
-
-	BookSeries []BookInfoBookSeries `json:"bookSeries"`
-
-	Details BookInfoDetailsBookDetails `json:"details"`
-
-	ImageUrl string `json:"imageUrl"`
-
-	PrimaryContributorEdge BookInfoPrimaryContributorEdgeBookContributorEdge `json:"primaryContributorEdge"`
-
-	Stats BookInfoStatsBookOrWorkStats `json:"stats"`
-
-	Title string `json:"title"`
-
-	TitlePrimary string `json:"titlePrimary"`
-
-	WebUrl string `json:"webUrl"`
-}
-
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *GetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook) __premarshalJSON() (*__premarshalGetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook, error) {
-	var retval __premarshalGetBookGetBookByLegacyIdBookWorkEditionsBooksConnectionEdgesBooksEdgeNodeBook
-
-	retval.Id = v.BookInfo.Id
-	retval.LegacyId = v.BookInfo.LegacyId
-	retval.Description = v.BookInfo.Description
-	retval.BookGenres = v.BookInfo.BookGenres
-	retval.BookSeries = v.BookInfo.BookSeries
-	retval.Details = v.BookInfo.Details
-	retval.ImageUrl = v.BookInfo.ImageUrl
-	retval.PrimaryContributorEdge = v.BookInfo.PrimaryContributorEdge
-	retval.Stats = v.BookInfo.Stats
-	retval.Title = v.BookInfo.Title
-	retval.TitlePrimary = v.BookInfo.TitlePrimary
-	retval.WebUrl = v.BookInfo.WebUrl
+	retval.Work = v.BookWithWork.Work
+	retval.Id = v.BookWithWork.BookInfo.Id
+	retval.LegacyId = v.BookWithWork.BookInfo.LegacyId
+	retval.Description = v.BookWithWork.BookInfo.Description
+	retval.BookGenres = v.BookWithWork.BookInfo.BookGenres
+	retval.BookSeries = v.BookWithWork.BookInfo.BookSeries
+	retval.Details = v.BookWithWork.BookInfo.Details
+	retval.ImageUrl = v.BookWithWork.BookInfo.ImageUrl
+	retval.PrimaryContributorEdge = v.BookWithWork.BookInfo.PrimaryContributorEdge
+	retval.Stats = v.BookWithWork.BookInfo.Stats
+	retval.Title = v.BookWithWork.BookInfo.Title
+	retval.TitlePrimary = v.BookWithWork.BookInfo.TitlePrimary
+	retval.WebUrl = v.BookWithWork.BookInfo.WebUrl
 	return &retval, nil
 }
 
@@ -5718,9 +5988,15 @@ func (v *SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdge) G
 
 // SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBook includes the requested fields of the GraphQL type Book.
 type SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBook struct {
+	Id       string                                                                           `json:"id"`
 	Work     SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWork `json:"work"`
 	Title    string                                                                           `json:"title"`
 	LegacyId int64                                                                            `json:"legacyId"`
+}
+
+// GetId returns SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBook.Id, and is useful for accessing the field via an interface.
+func (v *SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBook) GetId() string {
+	return v.Id
 }
 
 // GetWork returns SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBook.Work, and is useful for accessing the field via an interface.
@@ -5740,8 +6016,14 @@ func (v *SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNod
 
 // SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWork includes the requested fields of the GraphQL type Work.
 type SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWork struct {
+	Id       string                                                                                   `json:"id"`
 	LegacyId int64                                                                                    `json:"legacyId"`
 	BestBook SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWorkBestBook `json:"bestBook"`
+}
+
+// GetId returns SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWork.Id, and is useful for accessing the field via an interface.
+func (v *SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWork) GetId() string {
+	return v.Id
 }
 
 // GetLegacyId returns SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWork.LegacyId, and is useful for accessing the field via an interface.
@@ -5776,8 +6058,14 @@ func (v *SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNod
 
 // SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor includes the requested fields of the GraphQL type Contributor.
 type SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor struct {
+	Id       string `json:"id"`
 	Name     string `json:"name"`
 	LegacyId int64  `json:"legacyId"`
+}
+
+// GetId returns SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor.Id, and is useful for accessing the field via an interface.
+func (v *SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor) GetId() string {
+	return v.Id
 }
 
 // GetName returns SearchGetSearchSuggestionsSearchResultsConnectionEdgesSearchBookEdgeNodeBookWorkBestBookPrimaryContributorEdgeBookContributorEdgeNodeContributor.Name, and is useful for accessing the field via an interface.
@@ -5873,6 +6161,14 @@ func (v *__GetAuthorWorksInput) GetGetWorksByContributorInput() GetWorksByContri
 // GetPagination returns __GetAuthorWorksInput.Pagination, and is useful for accessing the field via an interface.
 func (v *__GetAuthorWorksInput) GetPagination() PaginationInput { return v.Pagination }
 
+// __GetBookByKCAInput is used internally by genqlient
+type __GetBookByKCAInput struct {
+	Id string `json:"id"`
+}
+
+// GetId returns __GetBookByKCAInput.Id, and is useful for accessing the field via an interface.
+func (v *__GetBookByKCAInput) GetId() string { return v.Id }
+
 // __GetBookInput is used internally by genqlient
 type __GetBookInput struct {
 	LegacyId int64 `json:"legacyId"`
@@ -5909,6 +6205,7 @@ query GetAuthorWorks ($getWorksByContributorInput: GetWorksByContributorInput!, 
 			node {
 				id
 				bestBook {
+					id
 					legacyId
 					primaryContributorEdge {
 						role
@@ -5961,30 +6258,33 @@ func GetAuthorWorks(
 const GetBook_Operation = `
 query GetBook ($legacyId: Int!) {
 	getBookByLegacyId(legacyId: $legacyId) {
-		... BookInfo
-		work {
-			id
+		... BookWithWork
+	}
+}
+fragment BookWithWork on Book {
+	... BookInfo
+	work {
+		id
+		legacyId
+		details {
+			webUrl
+			publicationTime
+		}
+		bestBook {
 			legacyId
-			details {
-				webUrl
-				publicationTime
-			}
-			bestBook {
-				legacyId
-				title
-				titlePrimary
-				primaryContributorEdge {
-					role
-					node {
-						legacyId
-					}
+			title
+			titlePrimary
+			primaryContributorEdge {
+				role
+				node {
+					legacyId
 				}
 			}
-			editions {
-				edges {
-					node {
-						... BookInfo
-					}
+		}
+		editions {
+			edges {
+				node {
+					... BookInfo
 				}
 			}
 		}
@@ -6041,6 +6341,8 @@ fragment BookInfo on Book {
 }
 `
 
+// GetBook looks a book up by its legacy ID. The upstream WAF blocks POST
+// bodies that contain this field, so the client sends it as a GET.
 func GetBook(
 	ctx_ context.Context,
 	client_ graphql.Client,
@@ -6055,6 +6357,120 @@ func GetBook(
 	}
 
 	data_ = &GetBookResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetBookByKCA.
+const GetBookByKCA_Operation = `
+query GetBookByKCA ($id: ID!) {
+	getBook(id: $id) {
+		... BookWithWork
+	}
+}
+fragment BookWithWork on Book {
+	... BookInfo
+	work {
+		id
+		legacyId
+		details {
+			webUrl
+			publicationTime
+		}
+		bestBook {
+			legacyId
+			title
+			titlePrimary
+			primaryContributorEdge {
+				role
+				node {
+					legacyId
+				}
+			}
+		}
+		editions {
+			edges {
+				node {
+					... BookInfo
+				}
+			}
+		}
+	}
+}
+fragment BookInfo on Book {
+	id
+	legacyId
+	description(stripped: true)
+	bookGenres {
+		genre {
+			name
+		}
+	}
+	bookSeries {
+		series {
+			id
+			title
+			webUrl
+		}
+		seriesPlacement
+	}
+	details {
+		asin
+		isbn13
+		format
+		numPages
+		language {
+			name
+		}
+		officialUrl
+		publisher
+		publicationTime
+	}
+	imageUrl
+	primaryContributorEdge {
+		node {
+			id
+			name
+			legacyId
+			webUrl
+			profileImageUrl
+			description
+		}
+	}
+	stats {
+		averageRating
+		ratingsCount
+		ratingsSum
+	}
+	title
+	titlePrimary
+	webUrl
+}
+`
+
+// GetBookByKCA looks a book up by its KCA ID. Prefer it when the KCA ID is
+// known: it batches as a normal POST.
+func GetBookByKCA(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	id string,
+) (data_ *GetBookByKCAResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetBookByKCA",
+		Query:  GetBookByKCA_Operation,
+		Variables: &__GetBookByKCAInput{
+			Id: id,
+		},
+	}
+
+	data_ = &GetBookByKCAResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -6164,11 +6580,14 @@ query Search ($query: String!) {
 			__typename
 			... on SearchBookEdge {
 				node {
+					id
 					work {
+						id
 						legacyId
 						bestBook {
 							primaryContributorEdge {
 								node {
+									id
 									name
 									legacyId
 								}

@@ -1,12 +1,14 @@
 package internal
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"maps"
 	"math"
@@ -31,6 +33,7 @@ type GRGetter struct {
 	cache    cache[[]byte]
 	gql      graphql.Client
 	upstream *http.Client
+	byparr   *byparrClient
 }
 
 var _ getter = (*GRGetter)(nil)
@@ -39,13 +42,154 @@ var _ getter = (*GRGetter)(nil)
 // https://github.com/search?q=whFzJP3Ud0gZsAdyXxSr7T&type=code
 var _grkey = "T7rSxXydAsZg0dU3PJzFhw"
 
-// NewGRGetter creates a new Getter backed by G——R——.
-func NewGRGetter(cache cache[[]byte], gql graphql.Client, upstream *http.Client) (*GRGetter, error) {
-	return &GRGetter{
+// NewGRGetter creates a new Getter backed by G——R——. The byparr URL is
+// optional; when set, WAF challenges on the deprecated API are solved with a
+// headless browser. Normal operation doesn't need it: most traffic never
+// touches the deprecated API at all.
+func NewGRGetter(cache cache[[]byte], gql graphql.Client, upstream *http.Client, byparrURL string) (*GRGetter, error) {
+	g := &GRGetter{
 		cache:    cache,
 		gql:      gql,
 		upstream: upstream,
-	}, nil
+	}
+	if byparrURL != "" {
+		g.byparr = &byparrClient{
+			url:    strings.TrimRight(byparrURL, "/"),
+			client: &http.Client{Timeout: 45 * time.Second},
+			sem:    make(chan struct{}, 2),
+		}
+	}
+	return g, nil
+}
+
+// byparrClient solves the upstream's AWS WAF challenge with a headless
+// browser. It is optional: without it, challenged requests surface as errors
+// instead.
+type byparrClient struct {
+	url    string
+	client *http.Client
+	sem    chan struct{} // sem bounds concurrent solves; each one runs a browser.
+}
+
+// byparrRequest is the Byparr (FlareSolverr-compatible) request body.
+type byparrRequest struct {
+	Cmd        string `json:"cmd"`
+	URL        string `json:"url"`
+	MaxTimeout int    `json:"maxTimeout,omitempty"`
+}
+
+// byparrResponse is the Byparr response body.
+type byparrResponse struct {
+	Status   string `json:"status"`
+	Message  string `json:"message,omitempty"`
+	Solution struct {
+		Status   int    `json:"status"`
+		Response string `json:"response"`
+	} `json:"solution"`
+}
+
+// fetch asks Byparr to load url in a real browser and returns the body.
+func (b *byparrClient) fetch(ctx context.Context, url string) ([]byte, error) {
+	body, err := json.Marshal(byparrRequest{
+		Cmd:        "request.get",
+		URL:        url,
+		MaxTimeout: 30_000,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("encoding request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.url+"/v1", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("creating request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	select {
+	case b.sem <- struct{}{}:
+		defer func() { <-b.sem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	resp, err := b.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("calling byparr: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("byparr returned %s", resp.Status)
+	}
+
+	var out byparrResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("parsing byparr response: %w", err)
+	}
+	if out.Status != "ok" {
+		return nil, fmt.Errorf("byparr: %s", out.Message)
+	}
+	// The browser can itself be refused, e.g. a 403 for an overlong URL; its
+	// error page is not a solution.
+	if out.Solution.Status != 0 && out.Solution.Status != http.StatusOK {
+		return nil, fmt.Errorf("byparr: upstream returned %d", out.Solution.Status)
+	}
+	if out.Solution.Response == "" {
+		return nil, errors.New("byparr returned an empty solution")
+	}
+
+	return []byte(out.Solution.Response), nil
+}
+
+// legacyGet does a GET against the deprecated REST API. That API sits behind
+// an AWS WAF challenge which intermittently answers with a 202 and an empty
+// body, or a 403; when that happens and a Byparr instance is configured, the
+// request is replayed through it.
+func (g *GRGetter) legacyGet(ctx context.Context, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("creating request: %w", err)
+	}
+
+	// The scoped upstream transport rewrites the request's relative path into
+	// an absolute URL on the way out, which is what Byparr needs to replay it.
+	resp, err := g.upstream.Do(req)
+	if err != nil {
+		// errorProxyTransport reports the WAF's 403 as an error.
+		var s statusErr
+		if errors.As(err, &s) && s.Status() == http.StatusForbidden {
+			return g.replay(ctx, req.URL.String(), "403 Forbidden")
+		}
+		return nil, fmt.Errorf("doing upstream: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("reading upstream: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		target := ""
+		if resp.Request != nil && resp.Request.URL != nil {
+			target = resp.Request.URL.String()
+		}
+		return g.replay(ctx, target, resp.Status)
+	}
+
+	return body, nil
+}
+
+// replay fetches a challenged upstream URL through Byparr, if configured.
+func (g *GRGetter) replay(ctx context.Context, target, status string) ([]byte, error) {
+	if g.byparr == nil {
+		return nil, fmt.Errorf("upstream returned %s; configure BYPARR_URL to solve the challenge", status)
+	}
+	if !strings.HasPrefix(target, "https://") {
+		return nil, fmt.Errorf("upstream returned %s with no absolute URL to replay", status)
+	}
+	Log(ctx).Debug("upstream challenged, replaying via byparr", "status", status)
+	return g.byparr.fetch(ctx, target)
 }
 
 // NewGRGQL returns a new GraphQL client for use with GR. The provided token
@@ -74,10 +218,55 @@ func NewGRGQL(_ context.Context, token, host string, rate time.Duration, batchSi
 		Key:   "X-Api-Key",
 		Value: token,
 		RoundTripper: errorProxyTransport{
-			RoundTripper: http.DefaultTransport,
+			RoundTripper: challengeRetryTransport{
+				RoundTripper: http.DefaultTransport,
+			},
 		},
 	}
-	return NewBatchedGraphQLClient(host, &http.Client{Transport: auth}, rate, batchSize, reg)
+	batched, err := NewBatchedGraphQLClient(host, &http.Client{Transport: auth}, rate, batchSize, reg)
+	if err != nil {
+		return nil, err
+	}
+
+	// Legacy book lookups skip the batch and go out as GETs, at the same pace.
+	getAuth := &HeaderTransport{
+		Key:   "X-Api-Key",
+		Value: token,
+		RoundTripper: errorProxyTransport{
+			RoundTripper: throttledTransport{
+				ticker:       time.NewTicker(rate),
+				RoundTripper: http.DefaultTransport,
+			},
+		},
+	}
+	return grClient{
+		batched: batched,
+		get:     graphql.NewClientUsingGet(host, &http.Client{Transport: getAuth}),
+	}, nil
+}
+
+// grClient sends GetBook, the legacy book lookup, alone as a GET and
+// everything else through the batch. The upstream WAF blocks POST bodies that
+// contain getBookByLegacyId, and a merged GET of several lookups is over its
+// URL length limit, so batching that query only wastes requests.
+type grClient struct {
+	batched graphql.Client
+	get     graphql.Client
+}
+
+// MakeRequest implements graphql.Client.
+func (c grClient) MakeRequest(ctx context.Context, req *graphql.Request, resp *graphql.Response) error {
+	if req.OpName != "GetBook" {
+		return c.batched.MakeRequest(ctx, req, resp)
+	}
+	get := *req
+	get.Query = compactQuery(req.Query)
+	err := c.get.MakeRequest(ctx, &get, resp)
+	if err != nil && ctx.Err() == nil {
+		// Map the error to a status like the batch does.
+		return errors.Join(gqlStatusErr(err), statusErr(http.StatusBadGateway))
+	}
+	return err
 }
 
 // Search hits the auto_complete API that has been used historically, so it
@@ -103,10 +292,13 @@ func (g *GRGetter) Search(ctx context.Context, query string) ([]SearchResource, 
 			continue
 		}
 		result = append(result, SearchResource{
-			BookID: edge.Node.LegacyId,
-			WorkID: edge.Node.Work.LegacyId,
+			BookID:  edge.Node.LegacyId,
+			BookKCA: edge.Node.Id,
+			WorkID:  edge.Node.Work.LegacyId,
+			WorkKCA: edge.Node.Work.Id,
 			Author: SearchResourceAuthor{
-				ID: edge.Node.Work.BestBook.PrimaryContributorEdge.Node.LegacyId,
+				ID:  edge.Node.Work.BestBook.PrimaryContributorEdge.Node.LegacyId,
+				KCA: edge.Node.Work.BestBook.PrimaryContributorEdge.Node.Id,
 			},
 		})
 	}
@@ -116,20 +308,9 @@ func (g *GRGetter) Search(ctx context.Context, query string) ([]SearchResource, 
 // autoComplete is the legacy GR search API which handles ASIN and ISBN queries.
 func (g *GRGetter) autoComplete(ctx context.Context, query string) ([]SearchResource, error) {
 	url := fmt.Sprintf("/book/auto_complete?format=json&q=%s", query)
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		Log(ctx).Debug("problem creating auto_complete request", "err", err)
-		return nil, err
-	}
 
-	resp, err := g.upstream.Do(req)
+	body, err := g.legacyGet(ctx, url)
 	if err != nil {
-		return nil, fmt.Errorf("doing upstream: %w", err)
-	}
-	Log(ctx).Debug("autoComplete upstream success")
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != 200 {
 		Log(ctx).Warn("problem auto completing", "q", query, "err", err)
 		return nil, fmt.Errorf("auto completing %q: %w", query, err)
 	}
@@ -142,7 +323,7 @@ func (g *GRGetter) autoComplete(ctx context.Context, query string) ([]SearchReso
 		} `json:"author"`
 	}
 
-	err = json.NewDecoder(resp.Body).Decode(&r)
+	err = json.Unmarshal(unwrapBrowserText(body), &r)
 	if err != nil {
 		return nil, fmt.Errorf("parsing response: %w", err)
 	}
@@ -227,19 +408,20 @@ func (g *GRGetter) GetWork(ctx context.Context, workID int64, saveEditions editi
 
 // GetBook fetches a book (edition) from GR.
 func (g *GRGetter) GetBook(ctx context.Context, bookID int64, saveEditions editionsCallback) (_ []byte, workID, authorID int64, _ error) {
-	if workBytes, ttl, ok := g.cache.GetWithTTL(ctx, BookKey(bookID)); ok && ttl > 0 {
-		return workBytes, 0, 0, nil
+	cached, ttl, ok := g.cache.GetWithTTL(ctx, BookKey(bookID))
+	if ok && ttl > 0 {
+		return cached, 0, 0, nil
 	}
 
 	Log(ctx).Debug("getting book", "bookID", bookID)
 
-	resp, err := gr.GetBook(ctx, g.gql, bookID)
+	b, err := g.fetchBook(ctx, bookID, g.bookKCA(ctx, bookID, cached))
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("getting book: %w", err)
 	}
 
-	book := resp.GetBookByLegacyId.BookInfo
-	work := resp.GetBookByLegacyId.Work
+	book := b.BookInfo
+	work := b.Work
 
 	workRsc := mapToWorkResource(book, work)
 
@@ -277,8 +459,68 @@ func (g *GRGetter) GetBook(ctx context.Context, bookID int64, saveEditions editi
 	return out, workRsc.ForeignID, workRsc.Authors[0].ForeignID, nil
 }
 
+// _bookKCATTL is how long a legacy book ID to KCA ID mapping is kept. KCA IDs
+// don't change, so this only bounds the cache's size.
+const _bookKCATTL = 30 * 24 * time.Hour
+
+// bookKCAKey returns a cache key mapping a legacy book ID to its KCA ID.
+func bookKCAKey(bookID int64) string {
+	return fmt.Sprintf("gr-book-kca-%d", bookID)
+}
+
+// rememberBookKCA records a book's KCA ID, so a later GetBook can look the
+// book up by KCA ID instead of by legacy ID.
+func (g *GRGetter) rememberBookKCA(ctx context.Context, bookID int64, kca string) {
+	if kca == "" {
+		return
+	}
+	g.cache.Set(ctx, bookKCAKey(bookID), []byte(kca), _bookKCATTL)
+}
+
+// bookKCA returns the KCA ID of a legacy book ID if it is already known: from
+// an expired cache entry for the book, or from an author's works list.
+func (g *GRGetter) bookKCA(ctx context.Context, bookID int64, cached []byte) string {
+	if len(cached) > 0 {
+		var w workResource
+		if sonic.ConfigStd.Unmarshal(cached, &w) == nil {
+			for _, b := range w.Books {
+				if b.ForeignID == bookID && b.KCA != "" {
+					return b.KCA
+				}
+			}
+		}
+	}
+	if kca, ok := g.cache.Get(ctx, bookKCAKey(bookID)); ok {
+		return string(kca)
+	}
+	return ""
+}
+
+// fetchBook loads a book by its KCA ID when that is known, and by its legacy
+// ID otherwise. The upstream WAF blocks the legacy lookup in POST bodies, so
+// it can't be batched and goes out alone as a GET (see grClient); the KCA
+// lookup batches normally.
+func (g *GRGetter) fetchBook(ctx context.Context, bookID int64, kca string) (gr.BookWithWork, error) {
+	if kca != "" {
+		resp, err := gr.GetBookByKCA(ctx, g.gql, kca)
+		if err == nil && resp.GetBook.LegacyId == bookID {
+			return resp.GetBook.BookWithWork, nil
+		}
+		if ctx.Err() != nil {
+			return gr.BookWithWork{}, ctx.Err()
+		}
+		// A stale or wrong mapping: fall back to the legacy ID.
+		Log(ctx).Debug("book KCA lookup failed, using legacy ID", "bookID", bookID, "kca", kca, "err", err)
+	}
+	resp, err := gr.GetBook(ctx, g.gql, bookID)
+	if err != nil {
+		return gr.BookWithWork{}, err
+	}
+	return resp.GetBookByLegacyId.BookWithWork, nil
+}
+
 // mapToWorkResource maps a GR book (edition) to the WorkResource model expected by R.
-func mapToWorkResource(book gr.BookInfo, work gr.GetBookGetBookByLegacyIdBookWork) workResource {
+func mapToWorkResource(book gr.BookInfo, work gr.BookWithWorkWork) workResource {
 	genres := []string{}
 	for _, g := range book.BookGenres {
 		genres = append(genres, g.Genre.Name)
@@ -438,13 +680,13 @@ func (g *GRGetter) GetAuthor(ctx context.Context, authorID int64) ([]byte, error
 
 	if len(works.GetWorksByContributor.Edges) == 0 {
 		Log(ctx).Warn("no works found")
-		return nil, fmt.Errorf("not found")
-		// TODO: Return a 404 here instead?
+		return nil, errNotFound
 	}
 
 	// Load books until we find one with our author.
 	for _, e := range works.GetWorksByContributor.Edges {
 		id := e.Node.BestBook.LegacyId
+		g.rememberBookKCA(ctx, id, e.Node.BestBook.Id)
 		workBytes, _, _, err := g.GetBook(ctx, id, nil)
 		if err != nil {
 			Log(ctx).Warn("problem getting initial book for author", "err", err, "bookID", id, "authorID", authorID)
@@ -593,6 +835,7 @@ func (g *GRGetter) authorBookIDs(ctx context.Context, authorID int64, authorKCA 
 				if w.Node.BestBook.PrimaryContributorEdge.Role != "Author" {
 					continue // Skip things they didn't author.
 				}
+				g.rememberBookKCA(ctx, w.Node.BestBook.LegacyId, w.Node.BestBook.Id)
 				if !yield(w.Node.BestBook.LegacyId, nil) {
 					return
 				}
@@ -643,46 +886,38 @@ func (g *GRGetter) Recommendations(ctx context.Context, page int64) (Recommentat
 // legacyAuthorIDtoKCA resolves a legacy author ID to the new KCA URI. This is
 // the only place where we still use the deprecated API.
 func (g *GRGetter) legacyAuthorIDtoKCA(ctx context.Context, authorID int64) (string, error) {
-	url := fmt.Sprintf("/author/show/%d?key=%s", authorID, _grkey)
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	body, err := g.legacyGet(ctx, fmt.Sprintf("/author/show/%d?key=%s", authorID, _grkey))
 	if err != nil {
-		Log(ctx).Debug("problem creating request", "err", err)
-		return "", err
+		return "", fmt.Errorf("legacy author %d: %w", authorID, err)
 	}
 
-	resp, err := g.upstream.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("doing upstream: %w", err)
-	}
-	Log(ctx).Debug("legacyAuthorIDtoKCA upstream success")
-	defer func() { _ = resp.Body.Close() }()
-
-	var r struct {
-		Author struct {
-			Name  string `xml:"name"`
-			Books []struct {
-				Book struct {
-					Authors []struct {
-						Author struct {
-							URI  string `xml:"uri"`
-							Name string `xml:"name"`
-						} `xml:"author"`
-					} `xml:"authors"`
-				} `xml:"book"`
-			} `xml:"books"`
-		} `xml:"author"`
+	// The deprecated API answers unknown authors with plain text instead of
+	// XML.
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" || trimmed[0] != '<' {
+		if strings.Contains(trimmed, "author not found") {
+			return "", errNotFound
+		}
+		return "", fmt.Errorf("parsing response: unexpected content %q", trimmed[:min(len(trimmed), 80)])
 	}
 
-	err = xml.NewDecoder(resp.Body).Decode(&r)
+	author, found, err := parseLegacyAuthor(body)
 	if err != nil {
 		return "", fmt.Errorf("parsing response: %w", err)
+	}
+	if !found {
+		return "", fmt.Errorf("parsing response: no author element in %q", trimmed[:min(len(trimmed), 80)])
+	}
+	if author.Name == "" {
+		// An author without a name has nothing we can resolve.
+		return "", errNotFound
 	}
 
 	var kca string
 
-	for _, b := range r.Author.Books {
+	for _, b := range author.Books {
 		for _, a := range b.Book.Authors {
-			if a.Author.Name == r.Author.Name {
+			if a.Author.Name == author.Name {
 				kca = strings.TrimSpace(a.Author.URI)
 				break
 			}
@@ -691,7 +926,7 @@ func (g *GRGetter) legacyAuthorIDtoKCA(ctx context.Context, authorID int64) (str
 
 	Log(ctx).Debug(
 		"resolved legacy author",
-		"name", r.Author.Name,
+		"name", author.Name,
 		"authorID", authorID,
 		"authorKCA", kca,
 	)
@@ -723,4 +958,72 @@ type editionDedupe struct {
 	title    string
 	language string
 	audio    bool
+}
+
+// legacyAuthor is the part of the deprecated API's author XML we use.
+type legacyAuthor struct {
+	Name  string `xml:"name"`
+	Books []struct {
+		Book struct {
+			Authors []struct {
+				Author struct {
+					URI  string `xml:"uri"`
+					Name string `xml:"name"`
+				} `xml:"author"`
+			} `xml:"authors"`
+		} `xml:"book"`
+	} `xml:"books"`
+}
+
+// parseLegacyAuthor decodes the first <author> element in body, at any depth.
+// The API normally nests it under a <GoodreadsResponse> root, but a Byparr
+// replay comes back without a root and with trailing content after it, so
+// the decoder is lenient and stops right after that element. The first
+// <author> in document order is always the top-level one: the nested book
+// authors come after it opens.
+func parseLegacyAuthor(body []byte) (legacyAuthor, bool, error) {
+	dec := xml.NewDecoder(bytes.NewReader(body))
+	// Non-strict mode closes mismatched elements instead of failing. No
+	// AutoClose: the API's <link> elements have content.
+	dec.Strict = false
+	dec.Entity = xml.HTMLEntity
+
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return legacyAuthor{}, false, nil
+		}
+		if err != nil {
+			return legacyAuthor{}, false, err
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok || start.Name.Local != "author" {
+			continue
+		}
+		var a legacyAuthor
+		if err := dec.DecodeElement(&a, &start); err != nil {
+			return legacyAuthor{}, false, err
+		}
+		return a, true, nil
+	}
+}
+
+// unwrapBrowserText returns the text a browser shows for a plain-text or JSON
+// document. A Byparr replay serializes the browser's page, which wraps such a
+// document in <pre> with HTML escaping. Any other body is returned unchanged.
+func unwrapBrowserText(body []byte) []byte {
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 || trimmed[0] != '<' {
+		return body
+	}
+	start := bytes.Index(trimmed, []byte("<pre"))
+	if start < 0 {
+		return body
+	}
+	open := bytes.IndexByte(trimmed[start:], '>')
+	end := bytes.LastIndex(trimmed, []byte("</pre>"))
+	if open < 0 || end < start+open {
+		return body
+	}
+	return []byte(html.UnescapeString(string(trimmed[start+open+1 : end])))
 }

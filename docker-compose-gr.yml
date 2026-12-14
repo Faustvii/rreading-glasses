@@ -5,6 +5,8 @@ services:
     depends_on:
       rreading-glasses-db:
         condition: service_started
+      byparr:
+        condition: service_started
     image: blampe/rreading-glasses:latest
     pull_policy: always
     container_name: rreading-glasses
@@ -20,11 +22,19 @@ services:
       POSTGRES_DATABASE: rreading-glasses
       POSTGRES_USER: rreading-glasses
       POSTGRES_PASSWORD: # Generate a random string without special symbols
+      BYPARR_URL: http://byparr:8191
     ports:
       - "8788:8788"
 
+  byparr:
+    image: ghcr.io/thephaseless/byparr:latest
+    container_name: byparr
+    hostname: byparr
+    restart: always
+    mem_limit: 512m
+
   rreading-glasses-db:
-    image: postgres:17
+    image: postgres:19
     container_name: rreading-glasses-db
     restart: always
     environment:

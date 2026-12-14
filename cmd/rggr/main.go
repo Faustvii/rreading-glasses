@@ -39,6 +39,8 @@ type server struct {
 
 	Token string `default:"" env:"GR_TOKEN" help:"Override the upstream GraphQL API token (X-Api-Key). Defaults to a built-in value."`
 	Host  string `default:"" env:"GR_HOST" help:"Override the upstream GraphQL host URL. Defaults to a built-in value."`
+
+	ByparrURL string `default:"" env:"BYPARR_URL" help:"Use this Byparr instance to solve WAF challenges on the deprecated API. Optional; normal operation doesn't need it."`
 }
 
 func (s *server) Run() error {
@@ -84,7 +86,7 @@ func (s *server) Run() error {
 		return err
 	}
 
-	getter, err := internal.NewGRGetter(cache, gql, upstream)
+	getter, err := internal.NewGRGetter(cache, gql, upstream, s.ByparrURL)
 	if err != nil {
 		return err
 	}

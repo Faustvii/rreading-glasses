@@ -163,7 +163,7 @@ func TestGRAuthorBookIDsReportsPageLimit(t *testing.T) {
 					}
 					return tt.err
 				}).Times(2)
-			g, err := NewGRGetter(newMemoryCache(), gql, nil)
+			g, err := NewGRGetter(newMemoryCache(), gql, nil, "")
 			require.NoError(t, err)
 
 			var ids []int64
