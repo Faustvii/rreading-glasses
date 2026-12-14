@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/Faustvii/rreading-glasses/compare/v1.3.0...v1.4.0) (2026-12-14)
+
+
+### Features
+
+* **gr:** solve WAF challenges on the legacy Goodreads endpoints ([#61](https://github.com/Faustvii/rreading-glasses/issues/61)) ([9fa20bb](https://github.com/Faustvii/rreading-glasses/commit/9fa20bbbc91dab83a7036c18a1a968990f559727))
+
 ## [1.3.0](https://github.com/Faustvii/rreading-glasses/compare/v1.2.0...v1.3.0) (2026-11-21)
 
 
