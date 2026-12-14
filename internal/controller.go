@@ -806,9 +806,10 @@ func (c *Controller) refreshAuthor(ctx context.Context, authorID int64, cachedBy
 	truncated := ""
 	for bookID, err := range c.getter.GetAuthorBooks(ctx, authorID) {
 		if errors.Is(err, errCatalogTruncated) {
-			// The upstream will not page further. Keep what we have and
-			// finish, because retrying reaches the same limit.
-			truncated = "upstream page limit"
+			// The upstream will not page further, or the getter stopped at
+			// one of its bounds. Keep what we have and finish, because
+			// retrying reaches the same limit.
+			truncated = truncationReason(err)
 			break
 		}
 		if err != nil {
@@ -816,7 +817,7 @@ func (c *Controller) refreshAuthor(ctx context.Context, authorID int64, cachedBy
 		}
 		if n >= 1000 {
 			Log(ctx).Warn("found too many editions", "authorID", authorID)
-			truncated = "local edition limit"
+			truncated = truncatedLocalEdition
 			break // Some authors (e.g. Wikipedia) have an obscene number of works. Give up.
 		}
 		n++

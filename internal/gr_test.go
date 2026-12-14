@@ -636,7 +636,7 @@ func TestLegacyAuthorIDtoKCA(t *testing.T) {
 				Request:    r,
 			}, nil
 		}).Times(1)
-		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: upstreamRT}}, "")
+		g, err := NewGRGetter(newMemoryCache(), nil, newTestUpstream(upstreamRT), "")
 		require.NoError(t, err)
 
 		kca, err := g.legacyAuthorIDtoKCA(t.Context(), 880695)
@@ -671,13 +671,13 @@ func TestLegacyAuthorIDtoKCA(t *testing.T) {
 				Request:    r, // http.Transport sets this; the scoped URL is absolute.
 			}, nil
 		}).Times(1)
-		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: upstreamRT}}, byparr.URL)
+		g, err := NewGRGetter(newMemoryCache(), nil, newTestUpstream(upstreamRT), byparr.URL)
 		require.NoError(t, err)
 
 		kca, err := g.legacyAuthorIDtoKCA(t.Context(), 880695)
 		require.NoError(t, err)
 		assert.Equal(t, "kca://author/amzn1.gr.author.v1.ceXeF_yU3pr4RWEaisG6LQ", kca)
-		assert.Equal(t, "https://www.goodreads.com/author/show/880695?key="+_grkey, replayed)
+		assert.Equal(t, "https://"+_testUpstreamHost+"/author/show/880695?key="+_grkey, replayed)
 	})
 
 	t.Run("403 replays via byparr", func(t *testing.T) {
@@ -693,7 +693,7 @@ func TestLegacyAuthorIDtoKCA(t *testing.T) {
 			return &http.Response{StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 		}).Times(1)
 		// Wired like NewUpstream: errorProxyTransport turns the 403 into an error.
-		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: errorProxyTransport{upstreamRT}}}, byparr.URL)
+		g, err := NewGRGetter(newMemoryCache(), nil, newTestUpstream(errorProxyTransport{upstreamRT}), byparr.URL)
 		require.NoError(t, err)
 
 		kca, err := g.legacyAuthorIDtoKCA(t.Context(), 880695)
@@ -713,7 +713,7 @@ func TestLegacyAuthorIDtoKCA(t *testing.T) {
 		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusAccepted, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 		}).Times(1)
-		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: ScopedTransport{Host: "www.goodreads.com", RoundTripper: upstreamRT}}, byparr.URL)
+		g, err := NewGRGetter(newMemoryCache(), nil, newTestUpstream(upstreamRT), byparr.URL)
 		require.NoError(t, err)
 
 		_, err = g.legacyAuthorIDtoKCA(t.Context(), 880695)
