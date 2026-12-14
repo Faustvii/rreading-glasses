@@ -16,7 +16,7 @@ require (
 	github.com/blampe/isbn v0.0.0-20250824003930-4baf6973b7fc
 	github.com/bytedance/sonic v1.16.0
 	github.com/charmbracelet/lipgloss v1.1.1
-	github.com/charmbracelet/log v0.4.2
+	github.com/charmbracelet/log/v2 v2.0.1
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/graphql-go/graphql v0.8.2-0.20260623012937-6acef3563ff7
