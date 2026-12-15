@@ -7,7 +7,7 @@ services:
         condition: service_started
       byparr:
         condition: service_started
-    image: blampe/rreading-glasses:latest
+    image: ghcr.io/faustvii/rreading-glasses:latest
     pull_policy: always
     container_name: rreading-glasses
     hostname: rreading-glasses
@@ -21,7 +21,7 @@ services:
       POSTGRES_HOST: rreading-glasses-db
       POSTGRES_DATABASE: rreading-glasses
       POSTGRES_USER: rreading-glasses
-      POSTGRES_PASSWORD: # Generate a random string without special symbols
+      POSTGRES_PASSWORD: ${GR_DB_PASSWORD:-grlocal}
       BYPARR_URL: http://byparr:8191
     ports:
       - "8788:8788"
@@ -31,7 +31,7 @@ services:
     container_name: byparr
     hostname: byparr
     restart: always
-    mem_limit: 512m
+    mem_limit: 1g
 
   rreading-glasses-db:
     image: postgres:19
@@ -39,12 +39,12 @@ services:
     restart: always
     environment:
       POSTGRES_USER: rreading-glasses
-      POSTGRES_PASSWORD: # Generated password from above
+      POSTGRES_PASSWORD: ${GR_DB_PASSWORD:-grlocal}
       POSTGRES_DB: rreading-glasses
     ports:
       - "5432:5432"
     volumes:
-      - rreading_glasses_data:/var/lib/postgresql/data
+      - rreading_glasses_data:/var/lib/postgresql
 
 volumes:
   rreading_glasses_data:
