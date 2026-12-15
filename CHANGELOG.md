@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.1](https://github.com/Faustvii/rreading-glasses/compare/v1.5.0...v1.5.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **gr:** treat Goodreads' plain-text "Page not found" as not-found ([#70](https://github.com/Faustvii/rreading-glasses/issues/70)) ([50d8ae1](https://github.com/Faustvii/rreading-glasses/commit/50d8ae154149aafe6bf702dc894b237c2772a20d))
+* **infrastructure:** make the docker-compose stack start and use the fork's image ([#68](https://github.com/Faustvii/rreading-glasses/issues/68)) ([b92ed4b](https://github.com/Faustvii/rreading-glasses/commit/b92ed4b8cf4a4cb2863a992f2b83dfdadf18f043))
+
 ## [1.5.0](https://github.com/Faustvii/rreading-glasses/compare/v1.4.0...v1.5.0) (2026-12-14)
 
 
