@@ -740,6 +740,26 @@ func TestLegacyAuthorIDtoKCA(t *testing.T) {
 		assert.Equal(t, http.StatusNotFound, s.Status())
 	})
 
+	t.Run("page not found", func(t *testing.T) {
+		c := gomock.NewController(t)
+		upstreamRT := hardcover.NewMocktransport(c)
+		upstreamRT.EXPECT().RoundTrip(gomock.Any()).DoAndReturn(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader("Page not found")),
+				Request:    r,
+			}, nil
+		}).Times(1)
+		g, err := NewGRGetter(newMemoryCache(), nil, &http.Client{Transport: upstreamRT}, "")
+		require.NoError(t, err)
+
+		_, err = g.legacyAuthorIDtoKCA(t.Context(), 69411488)
+		var s statusErr
+		require.ErrorAs(t, err, &s)
+		assert.Equal(t, http.StatusNotFound, s.Status())
+	})
+
 	t.Run("no byparr configured", func(t *testing.T) {
 		c := gomock.NewController(t)
 		upstreamRT := hardcover.NewMocktransport(c)
