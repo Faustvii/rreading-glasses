@@ -1019,10 +1019,12 @@ func (g *GRGetter) legacyAuthorIDtoKCA(ctx context.Context, authorID int64) (str
 	}
 
 	// The deprecated API answers unknown authors with plain text instead of
-	// XML.
+	// XML. Depending on the route, that text is either "author not found" or
+	// the site's generic "Page not found".
 	trimmed := strings.TrimSpace(string(body))
 	if trimmed == "" || trimmed[0] != '<' {
-		if strings.Contains(trimmed, "author not found") {
+		lower := strings.ToLower(trimmed)
+		if strings.Contains(lower, "author not found") || strings.Contains(lower, "page not found") {
 			return "", errNotFound
 		}
 		return "", fmt.Errorf("parsing response: unexpected content %q", trimmed[:min(len(trimmed), 80)])
