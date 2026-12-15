@@ -7,7 +7,7 @@ services:
         condition: service_started
       byparr:
         condition: service_started
-    image: blampe/rreading-glasses:latest
+    image: ghcr.io/faustvii/rreading-glasses:latest
     pull_policy: always
     container_name: rreading-glasses
     hostname: rreading-glasses
